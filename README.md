@@ -8,23 +8,19 @@
   at the end of the void, the Ashen Crown itself rises to meet you.
 
   **[ ▶ Play in your browser ](https://trobikus.github.io/ashen-crown/)** ·
-  **[ ⬇ Download the desktop build ](releases)** ·
-  **[ 🎮 itch.io ](https://trobikus.itch.io/ashen-crown)**
+  **[ ⬇ Download the latest desktop build ](https://github.com/Trobikus/ashen-crown/releases/latest)**
 
-  [![Version](https://img.shields.io/github/v/release/Trobikus/ashen-crown?include_prereleases&label=Alpha&color=C14B3A)](releases)
-  [![CI](https://img.shields.io/badge/CI-balance-sim-%2B-smoke-green)](../../actions/workflows/ci.yml)
-  [![Lizenz](https://img.shields.io/badge/License-proprietary--all-rights-reserved-C14B3A)](LICENSE)
   [![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vite.dev)
   [![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app)
   [![JavaScript](https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?logo=javascript&logoColor=black)](https://developer.mozilla.de/en-US/docs/Web/JavaScript)
   [![pnpm](https://img.shields.io/badge/pnpm-package-manager-F69220?logo=pnpm&logoColor=white)](https://pnpm.io)
 
-  *🧪 Closed alpha — updates install themselves inside the game.*
+  *🧪 Public alpha — updates install themselves inside the desktop game.*
 </div>
 
 ---
 
-> **Note:** Ashen Crown is a closed alpha, playable in **German and English** —
+> **Note:** Ashen Crown is in public alpha, playable in **German and English** —
 > the game follows your operating system's language and can be switched any time
 > under options → display (English localization includes all UI text, enemy names,
 > areas, items and lore). The sections below describe the game in English and keep
@@ -47,7 +43,7 @@
 
 | 🌍 | 🗺️ | ⚔️ | 🌳 | 🏆 | 🌌 |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| **5**<br>continents | **50**<br>areas | **163**<br>creatures | **217**<br>skill nodes | **31**<br>achievements | **∞**<br>Ashen Depths |
+| **5**<br>continents | **50**<br>areas | **163**<br>named creatures | **217**<br>skill nodes | **31**<br>achievements | **∞**<br>Ashen Depths |
 
 ## 🕯️ The game
 
@@ -62,7 +58,8 @@ the ash remembers — every realm that tried to escape it before you.
 
 - **Auto-combat & zones** — **5 continents** with **10 areas** each, and behind
   them the endless **Ashen Depths**. Every area carries its own bestiary of three
-  creatures — **150 enemies in total**, from the ash rat to the Ashen Crown. Each
+  creatures — **150 campaign enemies** from the ash rat to the Ashen Crown;
+  the Ashen Depths add **13 rotating enemy names**. Each
   level pits you against a boss after 30 victories; his fall opens the door into
   the depths. Every zone fights with its own temperament (*Swift* or *Massive*),
   bosses fall into **enrage** below 35 % health — and every enemy wears the color
@@ -248,25 +245,27 @@ deeper the level, the better the loot and the workshop.
 - **QoL & hardening** — workshop forging on hold-to-repeat, keyboard shortcuts
   beyond the tooltips, and more automated tests for saves and formulas.
 
-## 🧪 Closed alpha
+## 🧪 Public alpha
 
-Ashen Crown is in a closed alpha stage:
+Ashen Crown is playable as a public alpha. Systems may still change; desktop
+updates are delivered in-game and saves can be exported before experimenting.
 
-- **Join:** grab the installer from the [releases](releases) or play on
-  **[itch.io](https://trobikus.itch.io/ashen-crown)** — the game updates
-  itself when new versions ship. Without installation, play directly in the
-  browser: **[trobikus.github.io/ashen-crown](https://trobikus.github.io/ashen-crown/)**
-  (web build, tracking `main`; desktop remains the recommended way to play).
+- **Play:** start in the browser at
+  **[trobikus.github.io/ashen-crown](https://trobikus.github.io/ashen-crown/)**
+  or get the Windows installer from the
+  [latest GitHub release](https://github.com/Trobikus/ashen-crown/releases/latest).
+  macOS Apple Silicon and Linux x64 builds are also attached to GitHub releases.
 - **Save data:** Lives safely in the app's browser storage, with backups; under
   options → play it can be exported and re-imported as JSON (e.g. before
   experiments). In the web build it lives in the page's browser storage.
-- **Feedback:** Best as an [issue](issues) — the button for it also lives in the
+- **Feedback:** Best as a [GitHub issue](https://github.com/Trobikus/ashen-crown/issues/new) — the button for it also lives in the
   game under options → play. Three questions interest us most:
   1. Where do you get stuck or lost?
   2. Where does it bore you?
   3. When did you die without understanding why?
-- **Recommendation:** Play the desktop build; the web build (GitHub Pages or
-  `pnpm dev`) is a dev preview without touch polish.
+- **Recommendation:** Desktop is the supported, polished experience. The web
+  build is playable on desktop browsers; touch controls and small phone layouts
+  are not polished yet, so do not advertise it as mobile-friendly.
 - **Changelog:** Every version in detail in [CHANGELOG.md](CHANGELOG.md) and in
   the in-game patch-notes window.
 

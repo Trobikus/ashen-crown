@@ -1,64 +1,42 @@
-# itch.io-Release — Checkliste für den Publish
+# itch.io-Release — aktueller Publish- und Werbecheck
 
-> Diese Checkliste führt in 7 Schritten von „nichts hochgeladen“ zu
-> „veröffentlicht“. Bausteine in diesem Ordner: Storepage-Texte
-> (`storepage-de.md`, `storepage-en.md`), Launch-Devlog (`launch-devlog.md`),
-> Attribution (`credits-attribution.md`), Cover (`cover-de.png`/`cover-en.png`,
-> 1260×1000) und Screenshots (`../screenshots/` deutsch, `../screenshots-en/`
-> englisch — frisch erzeugt mit `node tools/screenshots.mjs`).
+Diese Checkliste beschreibt den vorhandenen Stand für Ashen Crown **0.22.1**. Sie trennt bereits im Repository vorbereitete Inhalte von Schritten, die im itch.io-Dashboard oder auf echten Zielgeräten geprüft werden müssen.
 
-## 1 · itch-Projekt anlegen (einmalig)
+## Bereits im Repository vorbereitet
 
-- [ ] Auf itch.io einloggen → **Dashboard → Create new project**
-- [ ] Titel: `Ashen Crown`, URL z. B. `trobikus/ashen-crown` (die URL merken)
-- [ ] **Noch nicht veröffentlichen** — erst speichern; die Page bleibt im Entwurf, bis unten „Save & view page“ → Visibility auf Public gesetzt wird.
+- [x] Storetexte auf öffentliche Alpha, aktuelle Zahlen (31 Errungenschaften; 150 Kampagnen- plus 13 rotierende Tiefen-Gegnernamen) und unterstützte Desktop-Plattformen aktualisiert.
+- [x] Fünf primäre Screenshots in `storepage-de.md` und `storepage-en.md` priorisiert.
+- [x] Windows- und HTML5-Deploys sind im Workflow `.github/workflows/itch-deploy.yml` vorgesehen; Ziel ist `grimoire-interactive/ashen-crown`.
+- [x] Release 0.22.1 und Deploy-Ablauf wurden bereits in der Vergangenheit ausgeführt.
 
-## 2 · Pipeline verbinden (einmalig)
+## Vor jeder Werbung: itch-Seite verifizieren
 
-- [ ] In `.github/workflows/itch-deploy.yml` oben `ITCH_TARGET` prüfen (Zeile ~35, Form `nutzer/projekt`) und an die echte Projekt-URL anpassen.
-- [ ] itch → **Settings → API keys** → neuen Key anlegen (Schreibrechte genügen) **oder** lokal `butler login` ausführen und den Key aus `~/.config/itch/butler` nehmen.
-- [ ] GitHub → Repo → **Settings → Secrets and variables → Actions** → `BUTLER_API_KEY` anlegen.
-- [ ] Ersten Test: Repo → **Actions → „itch.io Deploy“ → Run workflow** nur mit HTML-Kanal. Danach stehen auf itch unter „Files“ die Browser-Version; im Editor bei der Datei `html` prüfen, dass sie als **„embed in browser“**/HTML erkannt wird (sonst Kind of project → HTML setzen).
+- [ ] Im itch.io-Dashboard die Projekt-URL und Sichtbarkeit prüfen. Die zuvor vermuteten URLs `trobikus.itch.io/ashen-crown` und `grimoire-interactive.itch.io/ashen-crown` lieferten beim letzten anonymen Abruf HTTP 404. Daher ist eine öffentlich erreichbare Seite derzeit **nicht bestätigt**.
+- [ ] Als ausgeloggter Besucher die kanonische Projekt-URL öffnen und sicherstellen, dass sie ohne Anmeldung HTTP 200 liefert. Erst dann in README, Anzeigen und Social Posts verlinken.
+- [ ] Zielkonto/-projekt im Workflow `ITCH_TARGET` mit der echten Dashboard-URL abgleichen, bevor ein Deploy ausgelöst wird.
+- [ ] Im Dashboard Visibility auf Public stellen, falls die Seite noch im Entwurf oder eingeschränkt ist.
+- [ ] Prüfen, dass Projektart HTML5 und Downloadable umfasst, `:html` im Browser eingebettet wird und der Windows-Installer im Download-Bereich korrekt erkannt wird.
+- [ ] Mobile Friendly ausgeschaltet lassen, bis Touch-Steuerung und kleine Viewports auf echten Geräten geprüft wurden.
 
-## 3 · Seite befüllen
+## Storeseite fertigstellen
 
-- [ ] **Cover:** `docs/itch/cover-de.png` hochladen (itch fordert 630×500-Format; die 1260×1000-Datei erfüllt das Seitenverhältnis und bleibt auf Retina scharf).
-- [ ] **Screenshots:** in der Reihenfolge aus `storepage-de.md` (kampf → skilltree → schrein → werkstatt → held → gebiete → menu).
-- [ ] **Beschreibung/Kurzbeschreibung/Credits:** Blöcke aus `storepage-de.md` kopieren (englische Fassung: `storepage-en.md` — alternativ zweisprachig hintereinander).
-- [ ] **Felder:** Kind of project „Downloadable“ + „HTML5“, Classification „Video game“, Genre „Role Playing“, Tags (`idle`, `incremental`, `dark fantasy`, …), Made with (`HTML5`, `JavaScript`, `Tauri`), Languages „Deutsch, English“, Release state „Alpha“ — Details-Tabelle steht in `storepage-de.md`.
-- [ ] **Preis:** „Name your own price“ mit 0 $ Minimum (Alpha; Spenden möglich). Hinweis: `LICENSE` erlaubt Spielern private, nicht-kommerzielle Nutzung — Spenden an dich als Urheber sind davon nicht berührt; wer ganz sichergehen will, passt die LICENSE-Formulierung vor dem Publish an.
-- [ ] **Community:** Kommentare aktivieren; Devlogs laufen automatisch mit.
+- [ ] Deutsches oder englisches Cover und die fünf priorisierten Screenshots aus `docs/screenshots/` bzw. `docs/screenshots-en/` hochladen. Vorhandene Reihenfolge steht in den jeweiligen Storepage-Dateien.
+- [ ] Beschreibung, Kurztext und Credits aus `storepage-de.md` / `storepage-en.md` übernehmen und auf der veröffentlichten Seite auf Formatierungsfehler prüfen.
+- [ ] Relevante Tags, Sprache, Genre, Preis und Kommentar-Einstellungen im Dashboard prüfen.
+- [ ] Feedback-Link auf eine funktionierende GitHub-Issue-Seite setzen.
 
-## 4 · Builds hochladen
+## Release- und Spielablauf prüfen
 
-- [ ] **HTML5 (Browser):** Actions → „itch.io Deploy“ → Kanal `:html` (baut `dist/` und pusht). Alternativ manuell: `dist/` als ZIP (index.html im Wurzelverzeichnis) direkt im Dashboard hochladen und als HTML einbetten.
-- [ ] **Windows:** Kanal `:windows` zieht den NSIS-Installer des neuesten GitHub-Releases (ein Release-Tag `v*` baut ihn automatisch — inkl. macOS/Linux seit der Release-Matrix).
-- [ ] Im Dashboard unter „Files“ beide Kanäle sehen; Reihenfolge beliebig, itch gruppiert nach Plattform.
+- [ ] Eingebettetes Spiel auf der echten itch-Seite starten: neues Spiel, Kampf, Optionen DE/EN, Speichern sowie Export/Import prüfen.
+- [ ] Frischen Windows-Download installieren und starten.
+- [ ] Upgrade von 0.22.0 auf 0.22.1 mit vorhandenem Spielstand durchführen; Save-Erhalt und anschließend Export/Import prüfen.
+- [ ] Den tatsächlichen itch-iframe auf Desktop-Browsern prüfen. Auf Smartphone nicht als unterstützt bewerben, bis Touch und Layout erfolgreich geprüft sind.
+- [ ] Große Erstlade-Assets unter langsamer Verbindung messen. `src/assets/hero.png` ist etwa 1,95 MB; nur bei auffällig langer Ladezeit gezielt optimieren.
 
-## 5 · Vor dem Veröffentlichen: selbst spielen
+## Nach Veröffentlichung
 
-- [ ] Page im **Browser über die itch-URL** spielen (nicht nur lokal — der iframe ist der echte Einsatzort): Start, ein Kampf, Optionswechsel DE/EN, **Spielstand exportieren**.
-- [ ] Desktop-Download einmal ziehen, installieren, Spielstand aus dem Browser **importieren** (der Weg, den Spieler nehmen werden).
-- [ ] Handy kurz gegenprobe — das Spiel ist Desktop-first; die Storepage deutet das über den Desktop-Save-Hinweis an. Soll es ausdrücklich dastehen, unter „Gut zu wissen“ einen Satz ergänzen („Am besten am Desktop spielen“).
-
-## 6 · Veröffentlichen
-
-- [ ] **Visibility → Public**, Page noch einmal lesen (Links, Attribution!), dann Launch-Devlog aus `launch-devlog.md` als ersten Devlog-Post veröffentlichen.
-
-## 7 · Nach dem Launch
-
-- [ ] Erste Kommentare/Kommentar-Benachrichtigungen aktivieren (itch → Settings → Notifications).
-- [ ] Nach jedem Release-Tag `v*` pusht die Pipeline beide Kanäle automatisch — Versionen auf itch folgen damit dem GitHub-Release ohne Handarbeit.
-- [ ] Patchnotes aus `src/patchnotes.js` als Devlog-Posts wiederverwenden (Vorlagen in `launch-devlog.md`).
-
----
-
-## Wartung der Store-Assets
-
-| Asset | Befehl | Hinweis |
-| --- | --- | --- |
-| Screenshots (DE+EN) | `node tools/screenshots.mjs` | Braucht `pnpm build` + Edge; Demo-Stand sitzt im Skript |
-| Cover (DE+EN) | `node tools/make-cover.mjs` | Reines Playwright/Edge-Rendering der festen Vorlage |
-| Storepage-Zahlen | Mit README „The game in numbers“ abgleichen | Beide Storepage-Dateien zitieren dieselben Zahlen |
-
-Bei Versionsänderungen: Cover ist versionlos (kein Datum, keine Nummer) — muss nicht neu gerendert werden; Screenshots nur bei sichtbaren UI-Änderungen.
+- [ ] Anonyme öffentliche URL, HTML-Spiel und Download-Seite erneut prüfen.
+- [ ] Echte Spielaufnahmen für einen kurzen Trailer aufnehmen; keine Mockups als Gameplay ausgeben. Vorschlag: automatischer Kampf → Beute → Ausrüstung/Werkstatt → Build-Entscheidung im Runenbaum → Gebiete/Tiefen → Endkarte mit „Kostenlos spielen · Public Alpha“.
+- [ ] Vor Werbestart fünf neue Spieler ohne Hinweise beobachten. Festhalten, ob sie den Start, den nächsten sinnvollen Schritt, Ausrüstung/Verbesserungen, Tod/Boss-Wände und Offline-Fortschritt verstehen. Ergebnisse erst nach tatsächlichen Sessions eintragen.
+- [ ] Vor der ersten Kampagne Ausgangswerte notieren und für Reichweite/Downloads die itch.io-Statistiken nutzen. Kein neues In-Game-Tracking ergänzen.
+- [ ] Kommentare und GitHub-Issues regelmäßig beantworten; nach Releases Storetexte/Screenshots nur bei sichtbaren Änderungen aktualisieren.

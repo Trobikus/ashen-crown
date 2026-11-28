@@ -10,13 +10,13 @@
 ```markdown
 **Die Asche hat einen neuen Ort, an dem sie wartet.**
 
-Ashen Crown ist ab heute hier auf itch spielbar — direkt im Browser oder als Windows-Download. Was euch erwartet:
+Ashen Crown ist in öffentlicher Alpha spielbar — direkt im Browser oder als Windows-Download. Was euch erwartet:
 
-Ein Idle-RPG in dunkler Fantasy, in dem der Kampf von selbst läuft und die Entscheidungen euch gehören: **5 Kontinente**, **50 Gebiete**, **163 Kreaturen**, ein Runenbaum aus **217 Knoten** mit maximal zwei aktiven Pfaden — und hinter dem Ende der Kampagne die endlosen **Aschentiefen**, in denen die Zahlen kein Ende kennen.
+Ein Idle-RPG in dunkler Fantasy, in dem der Kampf von selbst läuft und die Entscheidungen euch gehören: **5 Kontinente**, **50 Gebiete**, **150 Gegnernamen in der Kampagne** plus **13 rotierende Namen in den Aschentiefen**, ein Runenbaum aus **217 Knoten** mit maximal zwei aktiven Pfaden und **31 Errungenschaften**.
 
 Ihr spielt auf **Deutsch oder Englisch** (das Spiel folgt eurer Systemsprache, umschaltbar jederzeit), euer Held kämpft **bis zu 8 Stunden offline** weiter, und euer Spielstand lässt sich als Datei **exportieren und importieren** — Sicherungskultur gehört zum Spiel.
 
-Dies ist eine **geschlossene Alpha**: Systeme können sich noch ändern, eure Saves bleiben aber migrierbar — das Spiel pflegt Spielstände seit der ersten Version automatisch weiter. Feedback in den Kommentaren oder auf GitHub ist Gold.
+Dies ist eine **öffentliche Alpha**: Systeme können sich noch ändern, eure Spielstände bleiben aber migrierbar. Desktop ist die empfohlene Plattform; Touch-Steuerung und kleine Handy-Layouts sind noch nicht auspoliert. Feedback in den Kommentaren oder als [GitHub-Issue](https://github.com/Trobikus/ashen-crown/issues/new) ist Gold.
 
 *Die Asche erinnert sich. Der Thron wartet.*
 ```
@@ -26,13 +26,13 @@ Dies ist eine **geschlossene Alpha**: Systeme können sich noch ändern, eure Sa
 ```markdown
 **The ash has a new place to wait.**
 
-Ashen Crown is playable here on itch as of today — straight in the browser, or as a Windows download. What's waiting for you:
+Ashen Crown is playable in public alpha — straight in the browser or as a Windows download. What's waiting for you:
 
-A dark-fantasy idle RPG where combat runs itself and the decisions are yours: **5 continents**, **50 areas**, **163 creatures**, a skill tree of **217 nodes** with at most two active paths — and past the campaign's end, the endless **Ashen Depths**, where the numbers never stop.
+A dark-fantasy idle RPG where combat runs itself and the decisions are yours: **5 continents**, **50 areas**, **150 campaign enemy names** plus **13 rotating Ashen Depths names**, a **217-node** skill tree with at most two active paths, and **31 achievements**.
 
 You can play in **German or English** (the game follows your system language, switchable any time), your hero keeps fighting for **up to 8 hours offline**, and your save exports and imports as a file — backup culture is part of the design.
 
-This is a **closed alpha**: systems may still change, but your saves stay migratable — the game has carried saves forward automatically since its first version. Feedback in the comments or on GitHub is gold.
+This is a **public alpha**: systems may still change, but saves remain migratable. Desktop is the recommended platform; touch controls and small phone layouts are not polished yet. Feedback in the comments or as a [GitHub issue](https://github.com/Trobikus/ashen-crown/issues/new) is gold.
 
 *The ash remembers. The throne waits.*
 ```
