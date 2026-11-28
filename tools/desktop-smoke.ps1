@@ -30,7 +30,9 @@ try {
     throw "NSIS installer exited with code $($installer.ExitCode)."
   }
 
-  $appPath = Join-Path $installDir 'Ashen Crown.exe'
+  # Cargo names the executable from the src-tauri package name (`app`);
+  # Tauri's productName only controls the installer and display branding.
+  $appPath = Join-Path $installDir 'app.exe'
   if (-not (Test-Path -LiteralPath $appPath -PathType Leaf)) {
     throw "Installed desktop executable not found: $appPath"
   }
