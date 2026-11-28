@@ -23,3 +23,7 @@ and sends nothing to third parties. Reports especially welcome for:
 - script injection through save or input data,
 - Tauri permissions (capabilities) being too broad,
 - problems in the build (Vite/dependency chain).
+
+Offline progress is calculated locally from the system clock and capped per
+session. Changing the local clock can affect offline rewards; there is no
+server-side time validation because the game has no server or accounts.

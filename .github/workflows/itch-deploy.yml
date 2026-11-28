@@ -4,9 +4,9 @@ name: itch.io Deploy
 #   :html    — der Web-Build aus dist/ (spielbar im Browser)
 #   :windows — die Windows-Installer des GitHub-Releases (NSIS-Setup)
 #
-# Auslöser: manuell (Workflow-Run, Kanäle wählbar) oder automatisch mit
-# jedem Release-Tag v* (dann beide Kanäle). Der Windows-Kanal braucht ein
-# bestehendes GitHub-Release — ohne Tag läuft er gegen das neueste Release.
+# Auslöser: manuell (Workflow-Run, Kanäle wählbar) oder als wiederverwendbarer
+# Workflow aus release.yml. Beim Release-Tag läuft er erst nach erfolgreichem
+# Desktop-Release, damit der Windows-Installer sicher verfügbar ist.
 #
 # Einmalige Einrichtung (siehe docs/itch/release-checklist.md):
 #   1. itch-Projekt anlegen und ITCH_TARGET unten anpassen („nutzer/projekt“)
@@ -15,6 +15,17 @@ name: itch.io Deploy
 #   3. Den Key als Repository-Secret BUTLER_API_KEY hinterlegen
 
 on:
+  workflow_call:
+    inputs:
+      channel-html:
+        type: boolean
+        default: true
+      channel-windows:
+        type: boolean
+        default: true
+    secrets:
+      BUTLER_API_KEY:
+        required: true
   workflow_dispatch:
     inputs:
       channel-html:
@@ -25,9 +36,6 @@ on:
         description: 'Windows-Installer des Releases nach :windows'
         type: boolean
         default: true
-  push:
-    tags:
-      - 'v*'
 
 permissions:
   contents: read
@@ -39,30 +47,18 @@ env:
 jobs:
   html:
     name: HTML5 → :html
-    if: github.event_name == 'push' || inputs.channel-html
+    if: inputs.channel-html
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Preflight — BUTLER_API_KEY vorhanden?
         env:
           HAS_KEY: ${{ secrets.BUTLER_API_KEY != '' }}
         run: test "$HAS_KEY" = true || { echo "::error::Secret BUTLER_API_KEY fehlt — siehe Workflow-Kommentar oben."; exit 1; }
 
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 11
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Abhängigkeiten installieren
-        run: pnpm install --frozen-lockfile
-
-      - name: Web-Build
-        run: pnpm build
+      - name: Web-Gates und Produktions-Build
+        uses: ./.github/actions/web-gates
 
       - name: butler laden (broth.itch.zone)
         run: |
@@ -82,19 +78,19 @@ jobs:
 
   windows:
     name: Windows-Release → :windows
-    if: github.event_name == 'push' || inputs.channel-windows
+    if: inputs.channel-windows
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Preflight — BUTLER_API_KEY vorhanden?
         env:
           HAS_KEY: ${{ secrets.BUTLER_API_KEY != '' }}
         run: test "$HAS_KEY" = true || { echo "::error::Secret BUTLER_API_KEY fehlt — siehe Workflow-Kommentar oben."; exit 1; }
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
 
