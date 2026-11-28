@@ -4,9 +4,9 @@ import helmIcon from './assets/icons/helm.svg';
 import hoseIcon from './assets/icons/hose.svg';
 import schuheIcon from './assets/icons/schuhe.svg';
 import handIcon from './assets/icons/hand.svg';
-import { GEAR_SLOTS, RARITIES, DROP_CHANCES, LIFELEECH_PCT_BY_RARITY, zoneDef, gearSlotOf, rarityOf, rollRarity, pickBase, baseOf, rollItemValues, itemStats, itemStatRanges, itemIlvl, itemScore, rollMastery, memoryTier, ARCHETYPE_LABELS, rollRangesVisible, setRollRanges, SKILL_EFFECT_LABELS, formatNum, pairedSlotsOf, itemNameOf } from './data.js';
+import { GEAR_SLOTS, RARITIES, DROP_CHANCES, LIFELEECH_PCT_BY_RARITY, BASE_CRIT_CHANCE, CRIT_CHANCE_CAP, zoneDef, gearSlotOf, rarityOf, rollRarity, pickBase, baseOf, rollItemValues, itemStats, itemStatRanges, itemIlvl, itemScore, rollMastery, memoryTier, ARCHETYPE_LABELS, rollRangesVisible, setRollRanges, SKILL_EFFECT_LABELS, formatNum, pairedSlotsOf, itemNameOf } from './data.js';
 
-import { state, settings, inventoryCap } from './state.js';
+import { state, settings, inventoryCap, addAsh } from './state.js';
 
 import { t } from './i18n.js';
 
@@ -17,6 +17,19 @@ import { el } from './dom.js';
 import { sfx } from './audio.js';
 
 import { toast } from './feedback.js';
+
+import { statBonus } from './stats.js';
+
+function critChanceHeadroom(excludedSlots = []) {
+  const excluded = new Set(excludedSlots);
+  let current = BASE_CRIT_CHANCE + state.critBonus + statBonus('crit');
+  for (const slot of GEAR_SLOTS) {
+    if (excluded.has(slot.key)) continue;
+    const item = state.equipment[slot.key];
+    if (item) current += itemStats(item).critChance;
+  }
+  return Math.max(0, CRIT_CHANCE_CAP - current);
+}
 
 const SLOT_ICONS = {
   waffe: waffeIcon,
@@ -262,7 +275,7 @@ function generateItem() {
     enhance: 0,
     // Meisterschaft ist das „Legendary Power" — nur dort, nie auf Episch.
     mastery: rarity.key === 'legendär' ? rollMastery(slot.stat) : null,
-    ...rollItemValues(slot, rarity, ilvl, baseItem),
+    ...rollItemValues(slot, rarity, ilvl, baseItem, state.zone),
   };
 }
 
@@ -294,7 +307,7 @@ const autoSellThreshold = () => {
     // Volles Inventar ist kein Verlust: Die Beute wird sofort zum
     // Verkaufspreis in Asche umgetauscht — statt sich zu verflüchtigen.
     const ash = itemSellValue(item);
-    state.ash += ash;
+    addAsh(ash);
     if (autoSold) {
       if (Date.now() - lastAutoSellNotice > 30000) {
         lastAutoSellNotice = Date.now();
@@ -351,7 +364,8 @@ function spawnLootPulse(color) {
 function equipTargetOf(item) {
   const pair = pairedSlotsOf(item.slot);
   if (pair.length < 2) return item.slot;
-  const scoreOf = (key) => (state.equipment[key] ? itemScore(state.equipment[key]) : -1);
+  const headroom = critChanceHeadroom(pair);
+  const scoreOf = (key) => (state.equipment[key] ? itemScore(state.equipment[key], headroom) : -1);
   return scoreOf(pair[0]) <= scoreOf(pair[1]) ? pair[0] : pair[1];
 }
 
@@ -400,7 +414,8 @@ function sortInventory() {
     const slotA = GEAR_SLOTS.findIndex((slot) => slot.key === a.slot);
     const slotB = GEAR_SLOTS.findIndex((slot) => slot.key === b.slot);
     if (slotA !== slotB) return slotA - slotB;
-    return itemScore(b) - itemScore(a);
+    const headroom = critChanceHeadroom();
+    return itemScore(b, headroom) - itemScore(a, headroom);
   });
   gearDirty = true;
   hooks.save();
@@ -427,8 +442,9 @@ function equipBest() {
     // Bei Punkte-Gleichstand bleibt das Getragene im Slot — kein geister-
     // hafter Tausch gleichwertiger Stücke.
     const wornIds = new Set(worn.map((item) => item.id));
+    const headroom = critChanceHeadroom(slots);
     const pool = [...candidates, ...worn].sort((a, b) =>
-      itemScore(b) - itemScore(a) || (wornIds.has(a) ? -1 : wornIds.has(b) ? 1 : 0));
+      itemScore(b, headroom) - itemScore(a, headroom) || (wornIds.has(a) ? -1 : wornIds.has(b) ? 1 : 0));
     const best = pool.slice(0, slots.length);
     const same = best.length === worn.length && best.every((item) => wornIds.has(item.id));
     if (same) continue;
@@ -613,7 +629,7 @@ function sellSelected() {
     ash += itemSellValue(item);
     return false;
   });
-  state.ash += ash;
+  addAsh(ash);
   selectedForSale.clear();
   sellMode = false;
   gearDirty = true;
@@ -624,11 +640,11 @@ function sellSelected() {
 // Tiefenrelikt: Die Belohnung für den ersten Boss einer Aschentiefe — ein
 // garantiertes Legendärstück auf Tiefen-ilvl mit gesicherter Lifeleech und
 // ZWEI Meisterschaften. Das Jagdziel des Endgames.
-function buildDepthRelic(ilvl) {
+function buildDepthRelic(ilvl, zoneIndex = null) {
   const slot = GEAR_SLOTS[Math.floor(Math.random() * GEAR_SLOTS.length)];
   const rarity = rarityOf('legendär');
   const baseItem = pickBase(slot, ilvl);
-  const values = rollItemValues(slot, rarity, ilvl, baseItem);
+  const values = rollItemValues(slot, rarity, ilvl, baseItem, zoneIndex ?? undefined);
   if (!values.lifeleech && !values.lifeleechFlat) {
     const [min, max] = LIFELEECH_PCT_BY_RARITY.legendär;
     values.lifeleech = min + Math.floor(Math.random() * (max - min + 1));
@@ -657,7 +673,7 @@ function buildEchoRelic(echo) {
   const rarity = rarityOf('legendär');
   const ilvl = zoneDef(echo.zone).ilvl;
   const baseItem = baseOf(slot, echo.weaponBase ?? slot.bases[0].name);
-  const values = rollItemValues(slot, rarity, ilvl, baseItem);
+  const values = rollItemValues(slot, rarity, ilvl, baseItem, echo.zone);
   if (!values.lifeleech && !values.lifeleechFlat) {
     const [min, max] = LIFELEECH_PCT_BY_RARITY.legendär;
     values.lifeleech = min + Math.floor(Math.random() * (max - min + 1));

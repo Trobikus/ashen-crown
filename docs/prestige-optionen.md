@@ -204,3 +204,28 @@ Vermächtnis 3,4 s (nicht trivial). Die Kopien in `game.js` (Prestige-Reset)
 und `items.js` (Drop-Chance) lesen die Werte jetzt aus `LEGACY_TITLES`
 statt sie zu duplizieren. Das CI-Gate (`--prestige --gate`) prüft das
 Sättigungs-Szenario gegen den Median-Korridor und ist hart geschaltet.
+
+## 10. Aktualisierte Self-Proof-Messung (2026-11-28)
+
+Nach Umstellung der Simulation auf den echten Skill-Graphen und vier
+nachvollziehbare Skill-Prioritäten wurde Run 2 erneut mit 120 gepaarten Seeds
+(1234–1353) geprüft. Alle 120 Baselines und alle 120 Szenario-Läufe erreichten
+die Krone. Mediane Run-2-Zeiten relativ zur jeweiligen Seed-Baseline:
+
+| Szenario | Median | Einordnung |
+| --- | ---: | --- |
+| Krone (1 Asche) | 99 % | früher Lauf bleibt nahe der Baseline |
+| Krone + Tiefe 5 (2) | 97 % | kleiner, spürbarer Vorsprung |
+| Krone + Tiefe 10 (3) | 102 % | kein messbarer Vorteil; Seed-Rauschen dominiert |
+| Krone + Tiefe 20 (5) | 93 % | Fortschritt bleibt moderat |
+| 24 erhaltene Asche | 75 % | am oberen Rand des Sättigungsbands |
+| Vermächtnis voll (36) | 66 % | Gate bestanden, innerhalb des Zielbands |
+
+Die Messung bestätigt die Trennung: frühe Prestige-Läufe überspringen die
+Kampagne nicht; erst das volle Vermächtnis erreicht den festgelegten
+60–75-%-Korridor. Die Basiskampagne lag im Mittel bei 19,8 h (Spanne
+6,5–132,6 h); alle 120 gepaarten Läufe erreichten die Krone. Der
+24-Asche-Zwischenstand liegt mit 75 % am Rand, ist aber weiterhin kein
+Gate-Ziel.
+Reproduzierbare Befehle und die Mehr-Seed-Tiefenprüfung stehen im
+Development-Abschnitt der README.

@@ -2,7 +2,7 @@
 // Kampf mit denselben Formeln wie das Live-Gefecht — Krit, Tempo, Gegner-
 // profile, erlittener Schaden und Lifeleech. Stoppt am Boss (Bosse verlangen
 // deine Anwesenheit) oder beim Tod. Rückgabe: 'time' | 'boss' | 'died'.
-import { state, settings, offlineCapMs, ashGainFactor, deathReviveShare } from './state.js';
+import { state, settings, offlineCapMs, ashGainFactor, deathReviveShare, addAsh } from './state.js';
 import { ATTACK_INTERVAL_MS, ENEMY_RESPAWN_S, OFFLINE_MIN_GAP_MS, ELITE_EVERY_KILLS, HERO_MISS_CHANCE, ENEMY_MISS_CHANCE, ARMOR_RESISTANCE, BOSS_AFTER_KILLS, GEAR_SLOTS, growMemory, enemyXpMultiplier, zoneDef, formatNum, formatDuration } from './data.js';
 import { t, lname } from './i18n.js';
 import { scaledEnemy, statBonus, heroDamage, heroMaxHp, heroArmor, heroCritChance, heroAttackSpeed, critMultiplier, heroLifeleech, heroMemoryBonus } from './stats.js';
@@ -17,6 +17,15 @@ let offlineSummary = null;
 let offlineDiversion = null;
 
 let offlineDiversionEcho = false;
+
+// Offline-Zeit ist in einem rein lokalen Spiel nicht gegen die Systemuhr
+// beweisbar. Diese Funktion begrenzt deshalb nur den gutgeschriebenen Zeitraum
+// auf den vorgesehenen Cap und behandelt ungültige sowie rückwärts laufende
+// Zeitstempel als null statt sie in die Kampfsimulation zu übernehmen.
+function offlineDurationMs(now, lastSeen, cap) {
+  if (!Number.isFinite(now) || !Number.isFinite(lastSeen) || lastSeen <= 0) return 0;
+  return Math.min(Math.max(0, now - lastSeen), Math.max(0, cap));
+}
 
 function simulateKills(seconds, heroHpService) {
   const speed = heroAttackSpeed();
@@ -75,7 +84,7 @@ function simulateKills(seconds, heroHpService) {
     // Gedächtnis: Die getragene Ausrüstung bucht offline dieselben Beutezüge
     // (ohne Meilenstein-Meldung — die Zusammenfassung fasst ohnehin zusammen).
     for (const slot of GEAR_SLOTS) growMemory(state.equipment[slot.key], def.name);
-    state.ash += Math.round(def.ash * (1 + statBonus('ash') / 100) * ashGainFactor());
+    addAsh(Math.round(def.ash * (1 + statBonus('ash') / 100) * ashGainFactor()));
     use('gainXp')(Math.round(def.xp * enemyXpMultiplier(def.level, state.level)));
     rollDrop(isElite ? 'elite' : 'normal', eliteSafedrop);
   }
@@ -91,12 +100,11 @@ function applyOfflineProgress() {
     save();
     return;
   }
-  const elapsed = Date.now() - (state.lastSeen || Date.now());
-  if (elapsed < OFFLINE_MIN_GAP_MS) {
+  const capped = offlineDurationMs(Date.now(), state.lastSeen, offlineCapMs());
+  if (capped < OFFLINE_MIN_GAP_MS) {
     save();
     return;
   }
-  const capped = Math.min(elapsed, offlineCapMs());
   // Den Zeitstempel und den Feldzustand vor der Simulation sichern. Falls
   // der Prozess während der Offline-Berechnung beendet wird, darf der nächste
   // Start denselben Zeitraum nicht ein zweites Mal gutschreiben.
@@ -149,4 +157,4 @@ function consumeOfflineSummary() {
   return summary;
 }
 
-export { applyOfflineProgress, consumeOfflineSummary };
+export { applyOfflineProgress, consumeOfflineSummary, offlineDurationMs };

@@ -8,6 +8,8 @@ const SETTINGS_KEY = 'ashen-crown-settings';
 
 const SAVE_VERSION = 9;
 
+const ASH_CEILING = 1e15;
+
 const DEFAULT_SETTINGS = {
   lang: 'auto',
   damageNumbers: true,
@@ -123,9 +125,16 @@ function offlineCapMs() {
   return OFFLINE_CAP_MS + 4 * 60 * 60 * 1000 * (state.shopPurchases.tiefenkunde ?? 0);
 }
 
+function addAsh(amount) {
+  const gain = Number.isFinite(amount) ? Math.max(0, amount) : amount === Infinity ? ASH_CEILING : 0;
+  const balance = Number.isFinite(state.ash) ? Math.max(0, state.ash) : 0;
+  state.ash = Math.min(ASH_CEILING, balance + gain);
+  return state.ash;
+}
+
 // Werkstatthandwerk: senkt alle Asche-Preise der Werkstatt (Boden 85 %).
 function craftCostFactor() {
   return 1 - 0.05 * (state.shopPurchases.werkstatthandwerk ?? 0);
 }
 
-export { SAVE_KEY, SETTINGS_KEY, DEFAULT_SETTINGS, SAVE_VERSION, settings, state, inventoryCap, deathPenalty, ashGainFactor, xpGainFactor, offlineCapMs, craftCostFactor, heroHpFactor, critDmgBonusPct, hubRegenFactor, deathReviveShare };
+export { SAVE_KEY, SETTINGS_KEY, DEFAULT_SETTINGS, SAVE_VERSION, settings, state, inventoryCap, deathPenalty, ashGainFactor, xpGainFactor, offlineCapMs, addAsh, craftCostFactor, heroHpFactor, critDmgBonusPct, hubRegenFactor, deathReviveShare };

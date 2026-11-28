@@ -17,6 +17,7 @@
 //     (gepaart über 120 Seeds, ~20 s; --seeds N ändert die Anzahl,
 //      --gate prüft das Sättigungs-Szenario — gefülltes Vermächtnis —
 //      gegen den Zielkorridor 60–75 %, Entscheidung 2026-10-16)
+//   node tools/balance-sim.mjs --verify --builds → vier erreichbare Runen-Builds vergleichen
 //
 // Determinismus: Math.random wird auf den Seeded-RNG (mulberry32) umgebogen,
 // damit auch die echten data.js-Würfe (Loot, Lifeleech-Chance) Runs mit
@@ -27,6 +28,27 @@ const D = await import('../src/data.js');
 // Prestige-Konstanten (Kronenasche-Fundament, Titel-Satz) ebenfalls echt —
 // Tuning in src/prestige.js schlägt damit automatisch im Sim durch.
 const P = await import('../src/prestige.js');
+
+// Der Simulator baut Runen aus dem echten Graphen auf. Dadurch bleiben
+// erreichbare Knoten, Effekte, Pfadbindung und die Punktobergrenze an die
+// Spieldaten gekoppelt statt durch eine Level-Bonuskurve ersetzt zu werden.
+const SKILL_NODES = D.SKILL_NODES;
+const SKILL_EDGES = D.SKILL_EDGES;
+const SKILL_BY_ID = D.SKILL_NODES_BY_ID;
+const SKILL_BRANCHES = [...new Set(SKILL_NODES.map((node) => node.branch))]
+  .filter((branch) => branch !== 'start' && branch !== 'bruecke');
+const skillBranchSizes = SKILL_BRANCHES
+  .map((branch) => SKILL_NODES.filter((node) => node.branch === branch).length)
+  .sort((a, b) => b - a);
+const MAX_SKILL_POINTS = skillBranchSizes[0] + skillBranchSizes[1];
+const BUILD_WEIGHTS = {
+  balanced: { offense: 1.3, defense: 0.9, economy: 0.7 },
+  damage: { offense: 1.5, defense: 0.45, economy: 0.45 },
+  // Defensive and economic profiles still reserve enough weight for damage:
+  // late-depth enemies cannot be cleared by survivability or income alone.
+  survival: { offense: 1.2, defense: 1.05, economy: 0.2 },
+  economy: { offense: 1.5, defense: 0.45, economy: 0.65 },
+};
 
 // ——— Welten ———
 
@@ -148,7 +170,7 @@ const SLOT_KEYS = Object.keys(SLOT_DEFS);
 // Baut ein Item exakt wie items.js generateItem: Basis per ilvl würfeln,
 // Seltenheit würfeln, Meisterschaft nur auf Legendär, Werte via
 // rollItemValues (Affix-Pools, Tier-Multiplikatoren, Basis-Prägungen).
-function makeItem(slotKey, ilvl) {
+function makeItem(slotKey, ilvl, zoneIndex) {
   const slot = SLOT_DEFS[slotKey];
   const rarity = D.rollRarity();
   const baseItem = D.pickBase(slot, ilvl);
@@ -161,34 +183,21 @@ function makeItem(slotKey, ilvl) {
     ilvl,
     enhance: 0,
     mastery: rarity.key === 'legendär' ? D.rollMastery(slot.stat) : null,
-    ...D.rollItemValues(slot, rarity, ilvl, baseItem),
+    ...D.rollItemValues(slot, rarity, ilvl, baseItem, zoneIndex),
   };
 }
 
-// ——— Spieler-Politik (modelliert, bewusst grob) ———
+// ——— Spieler-Politik ———
 
-// Richtlinien-Annahmen für "einen denkenden Spieler": Skillpunkte entstehen
-// erst ab Stufe 20 und wirken als pro Level anwachsende Prozent-Boni mit
-// Deckeln (die echten Runenwerte sind gedämpft), Statpunkte werden
-// 1 Schaden : 1 Lebenskraft verteilt und Asche nach Grenznutzen ausgegeben.
-const skillProfile = (level) => {
-  const pts = Math.max(0, level - (D.SKILL_TREE_UNLOCK_LEVEL - 1));
-  return {
-    damagePct: Math.min(1.0 * pts, 80),
-    hpPct: Math.min(0.6 * pts, 50),
-    armor: Math.min(0.25 * pts, 30),
-    crit: Math.min(0.1 * pts, 6),
-    critDmg: Math.min(0.3 * pts, 30),
-    speed: Math.min(0.075 * pts, 8),
-    ash: Math.min(0.15 * pts, 15),
-    xp: Math.min(0.15 * pts, 15),
-  };
-};
+// Statpunkte werden im Sim weiter 1 Schaden : 1 Lebenskraft verteilt. Runen
+// dagegen werden ausschließlich aus erreichbaren Knoten des echten Graphen
+// gewählt; die vier Profile gewichten dieselben echten Effekte unterschiedlich.
 
 // Werkstatt-Kette: Umschmieden bleibt der planbare Weg zur besseren Waffe.
 const REFORGE_BASES = [600, 3000, 12000, 50000];
 
-function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, seed = SEED } = {}) {
+function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, build = 'balanced', seed = SEED } = {}) {
+  if (!BUILD_WEIGHTS[build]) throw new Error(`Unbekanntes Build-Profil: ${build}`);
   seedRandom(seed); // jeder Run deterministisch, Runs vergleichbar
   const totalZones = world.zones.length;
   // Prestige-Vermächtnis (Run 2+): „Zweiter Atem" stärkt den Helden-Grundwert
@@ -203,9 +212,15 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     hp: 35 * baseMult, ash: 25 * legacyLevelOf('der-vorbereitete'),
     gear: Object.fromEntries(SLOT_KEYS.map((k) => [k, null])),
   };
+  const addHeroAsh = (amount) => {
+    const gain = Number.isFinite(amount) ? Math.max(0, amount) : amount === Infinity ? 1e15 : 0;
+    hero.ash = Math.min(1e15, Math.max(0, hero.ash) + gain);
+  };
 
   const statPts = { damage: startPts / 2, hp: startPts / 2, armor: 0, crit: 0 };
-  let statPoints = 0;
+  const skillIds = ['start'];
+  let freeSkillPoints = 0;
+  let skillPointsEarned = 0;
 
   const gearStats = () => {
     const acc = { damage: 0, hp: 0, armor: 0, critChance: 0, critDmg: 0, damagePct: 0, hpPct: 0, armorPct: 0, lifeleech: 0, lifeleechFlat: 0 };
@@ -242,7 +257,10 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
   };
 
   const bonuses = () => {
-    const sk = skillProfile(hero.level);
+    const sk = Object.fromEntries(['damage', 'damagePct', 'hp', 'hpPct', 'armor', 'armorPct', 'crit', 'critDmg', 'speed', 'ash', 'xp'].map((stat) => [stat, 0]));
+    for (const id of skillIds) {
+      for (const effect of SKILL_BY_ID[id].effects) sk[effect.stat] = (sk[effect.stat] ?? 0) + effect.value;
+    }
     const m = masteryOf();
     return {
       damageFlat: (sk.damage ?? 0) + (m.damage ?? 0),
@@ -293,43 +311,81 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     const b = bonuses();
     return Math.round((hero.armorBase + s.armor + statPts.armor + b.armorFlat) * (1 + (b.armorPct + s.armorPct) / 100));
   };
-  const critChance = () => Math.min(D.CRIT_CHANCE_CAP, D.BASE_CRIT_CHANCE + statPts.crit + gearStats().critChance + bonuses().crit);
+  const critChanceRaw = () => D.BASE_CRIT_CHANCE + statPts.crit + gearStats().critChance + bonuses().crit;
+  const critChance = () => Math.min(D.CRIT_CHANCE_CAP, critChanceRaw());
   const attackSpeed = () => D.BASE_ATTACK_SPEED + bonuses().speed / 100;
+  const critMultiplier = () => D.CRIT_MULTIPLIER + (bonuses().critDmg + gearStats().critDmg) / 100;
   const avgHit = () => {
-    const s = gearStats();
-    const b = bonuses();
-    const critMult = D.CRIT_MULTIPLIER + (b.critDmg + s.critDmg) / 100;
-    return heroDamage() * (1 + (critChance() / 100) * (critMult - 1));
+    return heroDamage() * (1 + (critChance() / 100) * (critMultiplier() - 1));
   };
   const heroLeech = () => {
     const s = gearStats();
     return { pct: s.lifeleech, flat: s.lifeleechFlat };
   };
 
+  const skillBranchesActive = () => new Set(skillIds
+    .map((id) => SKILL_BY_ID[id].branch)
+    .filter((branch) => SKILL_BRANCHES.includes(branch)));
+  const skillScore = (node) => {
+    const weights = BUILD_WEIGHTS[build];
+    let score = 0;
+    for (const { stat, value } of node.effects) {
+      let impact = value;
+      if (stat === 'damage') impact = (value / Math.max(1, heroDamage())) * 100;
+      else if (stat === 'hp') impact = (value / Math.max(1, heroMaxHp())) * 100;
+      else if (stat === 'armor') impact = (value / Math.max(12, heroArmor() + 12)) * 100;
+      else if (stat === 'crit') impact = value * Math.max(0, critMultiplier() - 1);
+      else if (stat === 'critDmg') impact = value * critChance() / 100;
+
+      const category = ['damage', 'damagePct', 'speed', 'crit', 'critDmg'].includes(stat)
+        ? 'offense'
+        : ['hp', 'hpPct', 'armor', 'armorPct'].includes(stat) ? 'defense' : 'economy';
+      score += impact * weights[category];
+    }
+    return score;
+  };
+  const allocateSkillPoints = () => {
+    while (freeSkillPoints > 0 && skillIds.length - 1 < MAX_SKILL_POINTS) {
+      const activeBranches = skillBranchesActive();
+      const candidates = SKILL_NODES.filter((node) => {
+        if (skillIds.includes(node.id)) return false;
+        if (SKILL_BRANCHES.includes(node.branch) && activeBranches.size >= 2 && !activeBranches.has(node.branch)) return false;
+        return SKILL_EDGES.some(([a, b]) => (a === node.id && skillIds.includes(b)) || (b === node.id && skillIds.includes(a)));
+      });
+      if (!candidates.length) break;
+      const ranked = candidates.map((node, order) => ({ node, order, score: skillScore(node) }))
+        .sort((a, b) => b.score - a.score || a.order - b.order);
+      skillIds.push(ranked[0].node.id);
+      freeSkillPoints -= 1;
+    }
+  };
+
   const gainXp = (raw) => {
     const amount = Math.round(raw * (1 + bonuses().xp / 100) * xpFactor());
     hero.xp += amount;
-    // Schnellsprung (Summe der Levelbedarfe ≈ 3·L³ bei 9L²+13L), damit
-    // Riesensprünge nicht millionenfach iterieren; danach fein per While.
-    if (hero.xp > 1e4 * D.xpNeeded(hero.level)) {
-      hero.level = Math.max(hero.level + 1, Math.floor(Math.cbrt(hero.xp / 3)));
-      hero.xp = Math.min(hero.xp, D.xpNeeded(hero.level) * 4);
-    }
-    let leveled = false;
+    let levelsGained = 0;
     let guard = 0;
     while (hero.xp >= D.xpNeeded(hero.level) && guard < 100000) {
       hero.xp -= D.xpNeeded(hero.level);
       hero.level += 1;
-      statPoints += D.STAT_POINTS_PER_LEVEL;
-      leveled = true;
+      levelsGained += 1;
       guard += 1;
+      if (hero.level >= D.SKILL_TREE_UNLOCK_LEVEL
+        && (hero.level - D.SKILL_TREE_UNLOCK_LEVEL) % 2 === 0
+        && skillIds.length - 1 + freeSkillPoints < MAX_SKILL_POINTS) {
+        freeSkillPoints += 1;
+        skillPointsEarned += 1;
+        allocateSkillPoints();
+      }
     }
-    if (leveled) {
+    if (guard >= 100000 && hero.xp >= D.xpNeeded(hero.level)) {
+      throw new Error(`Level-Aufstiegslimit erreicht bei Level ${hero.level}; XP wurden nicht vollständig verarbeitet.`);
+    }
+    if (levelsGained > 0) {
       hero.hp = heroMaxHp();
       // 2 Punkte pro Stufe: 1 Schaden, 1 Lebenskraft.
-      statPts.damage += 1;
-      statPts.hp += 1;
-      statPoints -= 2;
+      statPts.damage += levelsGained;
+      statPts.hp += levelsGained;
     }
   };
 
@@ -339,23 +395,24 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
   const sellValue = (item) => Math.round(D.rarityOf(item.rarity).mult * (4 + hero.level) * (1 + 0.25 * D.itemIlvl(item)));
   const equip = (item) => {
     const current = hero.gear[item.slot];
-    if (!current || D.itemScore(item) > D.itemScore(current)) {
+    const headroom = Math.max(0, D.CRIT_CHANCE_CAP - (critChanceRaw() - (current?.critChance ?? 0)));
+    if (!current || D.itemScore(item, headroom) > D.itemScore(current, headroom)) {
       hero.gear[item.slot] = item;
-      if (current) hero.ash += sellValue(current);
+      if (current) addHeroAsh(sellValue(current));
       hero.hp = Math.min(hero.hp, heroMaxHp());
     } else {
-      hero.ash += sellValue(item);
+      addHeroAsh(sellValue(item));
     }
   };
 
-  const onDrop = (type, ilvl, guaranteed = false) => {
+  const onDrop = (type, ilvl, guaranteed = false, zoneIndex) => {
     // „Tiefenwissen": absolute %-Punkte auf die Elite-/Boss-Fundchance
     // (spiegelt rollDrop in src/items.js; Normale profitieren nicht).
     const chance = Math.min(1, (D.DROP_CHANCES[type] ?? 0)
       + (type === 'normal' ? 0 : P.LEGACY_TITLES.tiefenwissen.perLevel * legacyLevelOf('tiefenwissen')));
     if (rng() >= (guaranteed ? 1 : chance)) return;
     const slotKey = SLOT_KEYS[Math.floor(rng() * SLOT_KEYS.length)];
-    equip(makeItem(slotKey, ilvl));
+    equip(makeItem(slotKey, ilvl, zoneIndex));
   };
 
   // Umschmieden — spiegelt craftReforge in src/crafting.js: Basis bleibt,
@@ -371,7 +428,7 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     item.rarity = next.key;
     item.ilvl = reforgeIlvl;
     item.name = `${baseItem.name} ${next.suffix}`;
-    Object.assign(item, D.rollItemValues(slot, next, reforgeIlvl, baseItem));
+    Object.assign(item, D.rollItemValues(slot, next, reforgeIlvl, baseItem, D.zoneIndexForIlvl(reforgeIlvl)));
     if (next.key === 'legendär') item.mastery = D.rollMastery(slot.stat);
   };
 
@@ -382,12 +439,14 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     if (!weapon) return;
     for (let guard = 0; guard < 200; guard += 1) {
       const enhanceCost = Math.round(30 * 1.6 ** (weapon.enhance + 1) * (1 + 0.25 * craftIlvl()));
+      const nextEnhanceBonus = D.enhanceBonusForItem('waffe', weapon, weapon.enhance + 1, craftIlvl());
+      const currentEnhanceBonus = weapon.enhanceBonus?.damage ?? 0;
       const weaponIndex = D.RARITIES.findIndex((r) => r.key === weapon.rarity);
       const reforgeCost = weaponIndex < D.RARITIES.length - 1
         ? Math.round(REFORGE_BASES[weaponIndex] * (1 + 0.4 * craftIlvl()))
         : Infinity;
       const options = [
-        { kind: 'enh', cost: enhanceCost, value: (0.2 * craftIlvl()) / Math.max(1, enhanceCost) },
+        { kind: 'enh', cost: enhanceCost, value: Math.max(0, nextEnhanceBonus - currentEnhanceBonus) / Math.max(1, heroDamage()) / Math.max(1, enhanceCost) },
         { kind: 'reforge', cost: reforgeCost, value: Number.isFinite(reforgeCost) ? (0.55 * craftIlvl()) / Math.max(1, reforgeCost) : 0 },
       ].filter((o) => o.cost <= hero.ash);
       if (!options.length) return;
@@ -397,7 +456,7 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
       if (best.kind === 'enh') {
         // Spiegelt craftEnhance: Absoluter Bonus je Stufe, Werkstatt-Skala.
         weapon.enhance += 1;
-        const bonus = Math.max(1, Math.round((1 + 0.5 * craftIlvl()) * (1 + 0.4 * (weapon.enhance - 1))));
+        const bonus = D.enhanceBonusForItem('waffe', weapon, weapon.enhance, craftIlvl());
         weapon.enhanceBonus = { damage: bonus };
         enhanceSpent += best.cost;
       } else {
@@ -459,7 +518,7 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     hero.hp = Math.min(heroMaxHp(), hero.hp - dmgTaken + healed);
     kills += 1;
     zoneKills += 1;
-    hero.ash += Math.round(def.ash * (1 + bonuses().ash / 100) * ashFactor());
+    addHeroAsh(Math.round(def.ash * (1 + bonuses().ash / 100) * ashFactor()));
     // Gegner unter dem Helden-Niveau tragen weniger bis keine Erfahrung bei —
     // Stufen steigen 3 pro Gebiet: Normal 3N−2, Elite +2, Boss +4.
     const enemyLevel = zone * 3 + 1 + (type === 'boss' ? 4 : type === 'elite' ? 2 : 0);
@@ -467,7 +526,7 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     // Safedrop: erster Elite-Kill eines Gebiets garantiert (spiegelt src/game.js).
     const eliteSafedrop = type === 'elite' && !safedrops.has(zone);
     if (eliteSafedrop) safedrops.add(zone);
-    onDrop(type, world.zones[Math.min(zone, world.zones.length - 1)].ilvl, eliteSafedrop);
+    onDrop(type, world.zones[Math.min(zone, world.zones.length - 1)].ilvl, eliteSafedrop, zone);
     buyUpgrades();
     if (def.boss) cleared = Math.max(cleared, zone + 1);
     return { killed: true, seconds: seconds + D.ENEMY_RESPAWN_S };
@@ -476,42 +535,67 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
   const report = [];
   let totalSeconds = 0;
   let debugged = false;
-  const zoneDeaths = { count: 0 };
+  const zoneDeaths = { count: 0, total: 0 };
+  let lastGuardFarmAt = 0;
+  let stalledAt = null;
 
   for (zone = 0; zone < totalZones; zone += 1) {
     zoneKills = 0;
     zoneDeaths.count = 0;
+    zoneDeaths.total = 0;
+    lastGuardFarmAt = 0;
     const zoneStart = totalSeconds;
     const killsBefore = kills;
     hero.hp = heroMaxHp();
+    let farmKills = 0;
+    let farmDeaths = 0;
 
     let guard = 0;
     while (cleared <= zone && guard < 20000) {
       guard += 1;
-      const stuck = zoneDeaths.count > 15 || guard > 8000;
+      // Ein nachvollziehbarer Spieler zieht nach drei Boss-Toden zum letzten
+      // offenen Gebiet zurück. Die Sicherung greift höchstens alle 8.000
+      // Begegnungen, damit ein numerischer Grenzfall nicht endlos rotiert.
+      const stuck = zoneDeaths.count >= 3 || guard - lastGuardFarmAt > 8000;
       if (stuck && zone > 0) {
         // Überfarmen: in der letzten freigespielten Zone Grinder, dann zurück.
         const returnZone = zone;
         zone = zone - 1;
         zoneKills = 0;
-        for (let i = 0; i < 50; i += 1) fight('normal');
+        for (let i = 0; i < 50; i += 1) {
+          const farmType = i > 0 && i % D.ELITE_EVERY_KILLS === 0 ? 'elite' : 'normal';
+          const farmResult = fight(farmType);
+          totalSeconds += farmResult.seconds;
+          if (farmResult.killed) farmKills += 1;
+          else {
+            farmDeaths += 1;
+            zoneDeaths.total += 1;
+          }
+        }
         zone = returnZone;
         zoneKills = 0;
         zoneDeaths.count = Math.max(0, zoneDeaths.count - 5);
+        if (guard - lastGuardFarmAt > 8000) lastGuardFarmAt = guard;
         continue;
       }
       const type = zoneKills >= D.BOSS_AFTER_KILLS ? 'boss' : (zoneKills > 0 && zoneKills % D.ELITE_EVERY_KILLS === 0 ? 'elite' : 'normal');
       const result = fight(type);
       totalSeconds += result.seconds;
-      if (!result.killed) zoneDeaths.count += 1;
+      if (!result.killed) {
+        zoneDeaths.count += 1;
+        zoneDeaths.total += 1;
+      }
     }
 
     const stalled = cleared <= zone; // Gebiet trotz Überfarm-Logik nicht gebrochen
+    if (stalled) stalledAt = { zone: zone + 1, name: world.zones[zone].name };
     report.push({
       zone: zone + 1,
       name: world.zones[zone].name,
       kills: kills - killsBefore,
-      deaths: zoneDeaths.count,
+      deaths: zoneDeaths.total,
+      farmKills,
+      farmDeaths,
       minutes: (totalSeconds - zoneStart) / 60,
       ilvl: world.zones[zone].ilvl,
       level: hero.level,
@@ -529,8 +613,18 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     if (stalled) console.error(`⚠ Zone ${zone + 1} (${world.zones[zone].name}) nicht gebrochen — Balancing prüfen!`);
   }
 
+  const activeSkillBranches = new Set(skillIds.map((id) => SKILL_BY_ID[id].branch).filter((branch) => SKILL_BRANCHES.includes(branch)));
+  const skillOrderValid = skillIds[0] === 'start'
+    && new Set(skillIds).size === skillIds.length
+    && skillIds.slice(1).every((id, index) => SKILL_EDGES.some(([a, b]) => (a === id && skillIds.slice(0, index + 1).includes(b)) || (b === id && skillIds.slice(0, index + 1).includes(a))));
+  const skillValid = skillOrderValid && activeSkillBranches.size <= 2
+    && skillIds.length - 1 <= MAX_SKILL_POINTS
+    && skillIds.length - 1 <= skillPointsEarned;
+  if (!skillValid) throw new Error(`Ungültiger Runen-Build (${build}): ${skillIds.length - 1} Knoten, ${activeSkillBranches.size} Pfade, ${skillPointsEarned} Punkte`);
+
   return {
     report,
+    stalledAt,
     totals: {
       hours: totalSeconds / 3600,
       kills,
@@ -543,6 +637,9 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
       damage: heroDamage(),
       maxHp: heroMaxHp(),
       armor: heroArmor(),
+      skillPointsEarned,
+      skillPointsAllocated: skillIds.length - 1,
+      skillBranches: [...activeSkillBranches],
     },
   };
 }
@@ -558,10 +655,10 @@ function printResult(label, result, { verbose = false } = {}) {
   const { report, totals } = result;
   console.log(`\n=== ${label} ===`);
   if (verbose) {
-    console.log('Zone | Kill(s) | Zeit | Tod | ilvl | Lvl | Killzeit normal');
+    console.log('Zone | Kill(s) | Zeit | Tod | FarmK/FarmT | ilvl | Lvl | Killzeit normal');
     for (const r of report) {
       console.log(
-        `${String(r.zone).padStart(4)} | ${String(r.kills).padStart(6)} | ${r.minutes.toFixed(1).padStart(5)} min | ${String(r.deaths).padStart(3)} | ${fmt(r.ilvl).padStart(6)} | ${fmt(r.level).padStart(5)} | ${r.killTimeNormal.toFixed(1)}s`
+        `${String(r.zone).padStart(4)} | ${String(r.kills).padStart(6)} | ${r.minutes.toFixed(1).padStart(5)} min | ${String(r.deaths).padStart(3)} | ${String(r.farmKills).padStart(4)}/${String(r.farmDeaths).padEnd(3)} | ${fmt(r.ilvl).padStart(6)} | ${fmt(r.level).padStart(5)} | ${r.killTimeNormal.toFixed(1)}s`
       );
     }
   }
@@ -569,9 +666,9 @@ function printResult(label, result, { verbose = false } = {}) {
   const overfarm = report.reduce((s, r) => s + Math.max(0, r.kills - 34), 0);
   const wall = [...report].reverse().find((r) => r.stalled);
   console.log(
-    `→ ${totals.hours.toFixed(1)} h bis Ziel · Tode ${totals.deaths} · langsamste Killzeit ${slowest.toFixed(1)}s · Überfarm-Kills ${overfarm} · Level ${fmt(totals.level)} · Schaden ${fmt(totals.damage)} · ${totals.precisionSafe ? 'Zahlen präzise ✓' : '⚠ 2^53 überschritten'}`
+    `→ ${totals.hours.toFixed(1)} h ${wall ? 'bis zur Wand' : 'bis Ziel'} · ${totals.deaths} Tode · langsamste Killzeit ${slowest.toFixed(1)}s · Farm-Kills ${report.reduce((sum, row) => sum + row.farmKills, 0)} · Überfarm-Kills ${overfarm} · Level ${fmt(totals.level)} · Schaden ${fmt(totals.damage)} · Runen ${totals.skillPointsAllocated}/${totals.skillPointsEarned} · Pfade ${totals.skillBranches.join('+') || '—'} · ${totals.precisionSafe ? 'Zahlen präzise ✓' : '⚠ 2^53 überschritten'}`
   );
-  if (wall) console.log(`  Endlos-Wand bei ${wall.name} (Zone ${wall.zone}) — Simulation dort beendet.`);
+  if (wall) console.log(`  Endlos-Wand bei ${wall.name} (Zone ${wall.zone}) — Ziel nicht erreicht.`);
   if (!totals.precisionSafe) console.log(`  (größter Wert ${totals.maxTracked.toExponential(2)})`);
 }
 
@@ -582,6 +679,13 @@ const depths = args.includes('--depths');
 const sweep = args.includes('--sweep');
 const prestige = args.includes('--prestige');
 const gate = args.includes('--gate');
+const allBuilds = args.includes('--builds');
+const buildArg = args.indexOf('--build');
+const selectedBuild = buildArg >= 0 ? args[buildArg + 1] : 'balanced';
+const buildList = allBuilds ? Object.keys(BUILD_WEIGHTS) : [selectedBuild];
+if (buildList.some((build) => !BUILD_WEIGHTS[build])) throw new Error(`Build muss eines von ${Object.keys(BUILD_WEIGHTS).join(', ')} sein`);
+const countArg = args.indexOf('--seeds');
+const sampleCount = countArg >= 0 ? Math.max(1, Math.min(10000, Number(args[countArg + 1]) || 1)) : 1;
 
 const PRESET_SHAPE = {
   baseNormal: { hp: 10, damage: 1, ash: 4, xp: 10 },
@@ -655,32 +759,42 @@ if (prestige) {
     return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   };
 
-  const rows = SCENARIOS.map(([label, earned]) => ({
-    label, earned, bought: buyLegacy(earned), pcts: [], hours: 0, deaths: 0, zone1: 0,
-  }));
-  const baseHours = [];
+  const rows = buildList.flatMap((build) => SCENARIOS.map(([label, earned]) => ({
+    build, label, earned, bought: buyLegacy(earned), pcts: [], hours: 0, deaths: 0, zone1: [], completePairs: 0, stalledPairs: 0,
+  })));
+  const baseRunsByBuild = Object.fromEntries(buildList.map((build) => [build, []]));
   for (const seed of seeds) {
-    const base = simulate(world, { depthTarget: 0, seed });
-    baseHours.push(base.totals.hours);
+    for (const build of buildList) {
+      const base = simulate(world, { depthTarget: 0, seed, build });
+      baseRunsByBuild[build].push(base);
+    }
     for (const row of rows) {
-      const run = simulate(world, { depthTarget: 0, seed, kronenascheEarned: row.earned, legacy: row.bought });
-      row.pcts.push(run.totals.hours / base.totals.hours);
-      row.hours += run.totals.hours;
+      const run = simulate(world, { depthTarget: 0, seed, kronenascheEarned: row.earned, legacy: row.bought, build: row.build });
+      const pairedBase = baseRunsByBuild[row.build].at(-1);
       row.deaths += run.totals.deaths;
-      row.zone1 = run.report[0].killTimeNormal;
+      if (!run.stalledAt && !pairedBase.stalledAt) {
+        row.pcts.push(run.totals.hours / pairedBase.totals.hours);
+        row.hours += run.totals.hours;
+        row.completePairs += 1;
+        row.zone1.push(run.report[0].killTimeNormal);
+      } else row.stalledPairs += 1;
     }
   }
 
-  const meanBase = baseHours.reduce((s, v) => s + v, 0) / baseHours.length;
   console.log(`\n=== Run 2 — Zielkorridor ${Math.round(CORRIDOR.min * 100)}–${Math.round(CORRIDOR.max * 100)} % · ${seeds.length} Seeds (${seeds[0]}–${seeds[seeds.length - 1]}) gepaart — geo-⌀ und Median der Quotienten ===`);
-  console.log(`Basiskampagne über Seeds: ⌀ ${meanBase.toFixed(1)} h (Spanne ${Math.min(...baseHours).toFixed(1)}–${Math.max(...baseHours).toFixed(1)} h)`);
-  console.log('Szenario                  | Ashe | Vermächtnis                          | Run 2   |   geo-⌀ % |  Median % | Tode | Zone 1 | Korridor');
+  for (const build of buildList) {
+    const values = baseRunsByBuild[build].filter((run) => !run.stalledAt).map((run) => run.totals.hours);
+    const mean = values.reduce((s, v) => s + v, 0) / values.length;
+    const stalled = baseRunsByBuild[build].filter((run) => run.stalledAt).length;
+    console.log(`Basiskampagne ${build}: Ziel ${values.length}/${seeds.length}${values.length ? ` · ⌀ ${mean.toFixed(1)} h (Spanne ${Math.min(...values).toFixed(1)}–${Math.max(...values).toFixed(1)} h)` : ''} · Wände ${stalled}`);
+  }
+  console.log('Build     | Szenario                  | Ashe | Vermächtnis                          | Run 2   | Paare | geo-⌀ % | Median % | Tode | Zone 1 | Korridor');
   for (const row of rows) {
-    const pct = geoMean(row.pcts);
-    const med = median(row.pcts);
-    const inCorridor = med >= CORRIDOR.min && med <= CORRIDOR.max;
+    const pct = row.pcts.length ? geoMean(row.pcts) : NaN;
+    const med = row.pcts.length ? median(row.pcts) : NaN;
+    const inCorridor = row.completePairs / seeds.length >= 0.9 && med >= CORRIDOR.min && med <= CORRIDOR.max;
     console.log(
-      `${row.label.padEnd(24)} | ${String(row.earned).padStart(2)}   | ${boughtLabel(row.bought).padEnd(36)} | ${(row.hours / seeds.length).toFixed(1).padStart(5)} h | ${(pct * 100).toFixed(0).padStart(6)} % | ${(med * 100).toFixed(0).padStart(6)} % | ${String(Math.round(row.deaths / seeds.length)).padStart(3)}  | ${row.zone1.toFixed(1).padStart(5)}s | ${inCorridor ? '✓' : '✗'}`
+      `${row.build.padEnd(9)} | ${row.label.padEnd(24)} | ${String(row.earned).padStart(2)}   | ${boughtLabel(row.bought).padEnd(36)} | ${(row.completePairs ? row.hours / row.completePairs : 0).toFixed(1).padStart(5)} h | ${String(row.completePairs).padStart(2)}/${seeds.length} | ${(pct * 100).toFixed(0).padStart(6)} % | ${(med * 100).toFixed(0).padStart(6)} % | ${String(Math.round(row.deaths / seeds.length)).padStart(3)}  | ${row.zone1.length ? median(row.zone1).toFixed(1).padStart(5) : '  —  '}s | ${inCorridor ? '✓' : '✗'}`
     );
     row.pct = pct;
     row.med = med;
@@ -692,12 +806,13 @@ if (prestige) {
     // Korridor liegen — frühe Läufe bleiben bewusst darüber (~90 %), Zone 1
     // darf nie trivial werden. Der Median ist gegenüber Ausreißer-Läufen
     // (Wände, die zufällig brechen oder nicht) robust.
-    const canonical = rows[rows.length - 1];
-    if (!canonical.inCorridor) {
-      console.error(`✗ Gate verfehlt: ${canonical.label} liegt im Median bei ${(canonical.med * 100).toFixed(0)} % — außerhalb ${Math.round(CORRIDOR.min * 100)}–${Math.round(CORRIDOR.max * 100)} %.`);
+    const canonicals = buildList.map((build) => rows.findLast((row) => row.build === build));
+    const failed = canonicals.filter((row) => !row.inCorridor);
+    if (failed.length) {
+      for (const row of failed) console.error(`✗ Gate verfehlt: ${row.build} · ${row.label}: ${row.completePairs}/${seeds.length} vollständige Seed-Paare, Median ${Number.isFinite(row.med) ? `${(row.med * 100).toFixed(0)} %` : 'nicht messbar'}; benötigt mindestens 90 % im Band ${Math.round(CORRIDOR.min * 100)}–${Math.round(CORRIDOR.max * 100)} %.`);
       process.exitCode = 1;
     } else {
-      console.log(`✓ Gate bestanden: ${canonical.label} im Median bei ${(canonical.med * 100).toFixed(0)} %.`);
+      for (const row of canonicals) console.log(`✓ Gate bestanden: ${row.build} · ${row.label} im Median bei ${(row.med * 100).toFixed(0)} %.`);
     }
   }
 } else if (sweep) {
@@ -718,35 +833,67 @@ if (prestige) {
   }
 } else if (verify) {
   const world = worldFromRealData(depths ? 30 : 0);
-  const result = simulate(world, { depthTarget: depths ? 30 : 0 });
-  printResult(`Echte data.js${depths ? ' inkl. Tiefen-Simulation' : ''}`, result, { verbose });
-  if (gate && depths) {
-    // Tiefen-Gate: Die Tiefen (Zone 51+) sind Endgame-Inhalt — hier schlägt
-    // erst recht zu, was die Basiskampagne kaum berührt: Zahlenwachstum
-    // (2^53!), Grind-Entgleisung, nicht mehr brechbare Wände. Deterministisch
-    // über den Default-Seed. Referenz (Stand v0.21.1): 495,9 h · langsamste
-    // Killzeit 1960 s. Der Korridor hat bewusst Luft (~±35 % bzw. +22 %) —
-    // Tuning-Rauschen soll durchrutschen, Entgleisungen nicht. Bei einem
-    // bewussten Re-Tune der Tiefen sind diese Schranken mitzuziehen.
-    const slowest = Math.max(...result.report.map((r) => r.killTimeNormal));
-    const stalled = result.report.find((r) => r.stalled);
-    const HOURS_MIN = 320;
-    const HOURS_MAX = 670;
-    const KILL_TIME_CAP_S = 2400;
-    const checks = [
-      ['Tiefen-Ziel erreicht (keine Endlos-Wand)', !stalled, stalled ? `Zone ${stalled.zone} (${stalled.name}) nicht gebrochen` : ''],
-      ['Zahlen präzise (2^53 nicht berührt)', result.totals.precisionSafe, `größter Wert ${result.totals.maxTracked.toExponential(1)}`],
-      [`Gesamtzeit ${HOURS_MIN}–${HOURS_MAX} h`, result.totals.hours >= HOURS_MIN && result.totals.hours <= HOURS_MAX, `${result.totals.hours.toFixed(1)} h`],
-      [`langsamste Killzeit unter ${KILL_TIME_CAP_S} s`, slowest < KILL_TIME_CAP_S, `${slowest.toFixed(0)} s`],
-    ];
-    for (const [label, ok, detail] of checks) {
-      console.log(`${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
+  const results = [];
+  for (const build of buildList) {
+    const runs = Array.from({ length: sampleCount }, (_, i) => simulate(world, { depthTarget: depths ? 30 : 0, build, seed: SEED + i }));
+    results.push(...runs.map((result) => ({ build, result })));
+    if (sampleCount === 1) {
+      printResult(`Echte data.js${depths ? ' inkl. Tiefen-Simulation' : ''} · Build ${build}`, runs[0], { verbose });
+    } else {
+      const completed = runs.filter((run) => !run.stalledAt);
+      const times = completed.map((run) => run.totals.hours).sort((a, b) => a - b);
+      const deaths = runs.map((run) => run.totals.deaths).sort((a, b) => a - b);
+      const percentile = (sorted, p) => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)];
+      const median = (sorted) => sorted.length % 2
+        ? sorted[Math.floor(sorted.length / 2)]
+        : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+      const average = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+      const worst = runs.reduce((a, b) => (a.totals.hours > b.totals.hours ? a : b));
+      console.log(`\n=== Echte data.js${depths ? ' inkl. Tiefen-Simulation' : ''} · Build ${build} · ${runs.length} Seeds (${SEED}–${SEED + runs.length - 1}) ===`);
+      console.log(`Ziel erreicht: ${completed.length}/${runs.length}${completed.length ? ` · Laufzeit Median ${median(times).toFixed(1)} h · P90 ${percentile(times, 0.9).toFixed(1)} h · Mittel ${average(times).toFixed(1)} h · Spanne ${times[0].toFixed(1)}–${times.at(-1).toFixed(1)} h` : ''}`);
+      for (const run of runs.filter((entry) => entry.stalledAt)) console.log(`Wand: Seed ${SEED + runs.indexOf(run)} bei ${run.stalledAt.name} (Zone ${run.stalledAt.zone}) nach ${run.totals.hours.toFixed(1)} h.`);
+      console.log(`Tode: Median ${median(deaths)} · Mittel ${average(deaths).toFixed(1)} · Schlimmster Seed ${SEED + runs.indexOf(worst)}`);
+      if (verbose) printResult(`Langsamster Seed ${SEED + runs.indexOf(worst)}`, worst, { verbose: true });
     }
-    if (checks.some(([, ok]) => !ok)) {
+  }
+  if (gate && depths) {
+    // Das Tiefen-Gate verwendet einen Seed-Korridor statt eines einzelnen
+    // Glückslaufs. Endloswände sind zulässig, solange mindestens 90 % die 30
+    // geprüften Tiefen erreichen; Zeit und Killzeit werden nur für den
+    // erfolgreichen Teil ausgewertet. Wertpräzision gilt für jeden Seed.
+    const HOURS_MIN = 50;
+    const HOURS_MAX = 150;
+    const KILL_TIME_CAP_S = 2400;
+    const checksFor = (build) => {
+      const runs = results.filter((entry) => entry.build === build).map((entry) => entry.result);
+      const completed = runs.filter((run) => !run.stalledAt);
+      const times = completed.map((run) => run.totals.hours).sort((a, b) => a - b);
+      const medianHours = times.length ? times.length % 2
+        ? times[Math.floor(times.length / 2)]
+        : (times[times.length / 2 - 1] + times[times.length / 2]) / 2 : NaN;
+      const slowest = Math.max(...completed.flatMap((run) => run.report.map((row) => row.killTimeNormal)));
+      const maxTracked = Math.max(...runs.map((run) => run.totals.maxTracked));
+      const precisionSafe = runs.every((run) => run.totals.precisionSafe);
+      const checks = [
+        [`Zielquote mindestens 90 % (${completed.length}/${runs.length})`, completed.length / runs.length >= 0.9, ''],
+        [`langsamste Killzeit unter ${KILL_TIME_CAP_S} s`, slowest < KILL_TIME_CAP_S, Number.isFinite(slowest) ? `${slowest.toFixed(0)} s` : 'kein erfolgreicher Seed'],
+        ['Zahlen präzise (2^53 nicht berührt)', precisionSafe, `größter Wert ${maxTracked.toExponential(1)}`],
+      ];
+      // This median band is calibrated on an 80-seed run with the corrected
+      // item/enemy scaling. Damage-focused builds should finish faster and
+      // must not fail for the balanced pacing check.
+      if (build === 'balanced') {
+        checks.push([`Median der Zielzeiten ${HOURS_MIN}–${HOURS_MAX} h`, medianHours >= HOURS_MIN && medianHours <= HOURS_MAX,
+          Number.isFinite(medianHours) ? `${medianHours.toFixed(1)} h` : 'kein erfolgreicher Seed']);
+      }
+      for (const [label, ok, detail] of checks) console.log(`${ok ? '✓' : '✗'} ${build} · ${label}${detail ? ` — ${detail}` : ''}`);
+      return checks.every(([, ok]) => ok);
+    };
+    const checked = buildList.map((build) => checksFor(build));
+    if (checked.every(Boolean)) console.log('✓ Tiefen-Gate bestanden.');
+    else {
       console.error('✗ Tiefen-Gate verfehlt.');
       process.exitCode = 1;
-    } else {
-      console.log('✓ Tiefen-Gate bestanden.');
     }
   }
 } else {

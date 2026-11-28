@@ -277,7 +277,9 @@ pnpm dev            # web dev server (Vite, HMR)
 pnpm tauri dev      # desktop window with hot reload (Rust toolchain required)
 pnpm build          # production build into dist/
 
-node tools/balance-sim.mjs --verify   # verify balance against the real data.js
+node tools/balance-sim.mjs --verify --builds   # real skill tree, four player strategies
+node tools/balance-sim.mjs --verify --depths --gate --builds --seeds 20  # late-game seed gate
+node tools/balance-sim.mjs --prestige --seeds 120 --gate  # paired prestige pacing
 node tools/smoke.mjs                  # smoke checks for core modules
 node tools/storage-smoke.mjs          # blocked-storage hardening checks
 node tools/i18n-check.mjs             # static translation audit (CI gate)

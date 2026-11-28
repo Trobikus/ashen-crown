@@ -49,9 +49,9 @@ runs:
       shell: bash
       run: node tools/balance-sim.mjs --verify
 
-    - name: Tiefen-Balance (Zone 51+ — Ziel erreicht, Zahlen präzise, Zeit im Korridor)
+    - name: Tiefen-Balance (4 Strategien × 20 Seeds; Präzision und Tempo)
       shell: bash
-      run: node tools/balance-sim.mjs --verify --depths --gate
+      run: node tools/balance-sim.mjs --verify --depths --gate --builds --seeds 20
 
     - name: Prestige-Balance (gefülltes Vermächtnis im Zielkorridor)
       # Entscheidung 2026-10-16 „Korridor als Sättigungsziel“: Lauf 3+ mit

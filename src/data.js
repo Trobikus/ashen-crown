@@ -248,17 +248,17 @@ const enemiesOf = (normalName, eliteName, bossName, stats) => ({
   normal: { name: normalName, ...stats },
   elite: {
     name: eliteName,
-    hp: stats.hp * ELITE_RATIOS.hp,
-    damage: Math.max(1, sig3(stats.damage * ELITE_RATIOS.damage)),
-    ash: Math.round(stats.ash * ELITE_RATIOS.ash),
-    xp: Math.round(stats.xp * ELITE_RATIOS.xp),
+    hp: Math.min(VALUE_CEILING, stats.hp * ELITE_RATIOS.hp),
+    damage: Math.max(1, Math.min(VALUE_CEILING, sig3(stats.damage * ELITE_RATIOS.damage))),
+    ash: Math.min(VALUE_CEILING, Math.round(stats.ash * ELITE_RATIOS.ash)),
+    xp: Math.min(VALUE_CEILING, Math.round(stats.xp * ELITE_RATIOS.xp)),
   },
   boss: {
     name: bossName,
-    hp: stats.hp * BOSS_RATIOS.hp,
-    damage: Math.max(1, sig3(stats.damage * BOSS_RATIOS.damage)),
-    ash: stats.ash * BOSS_RATIOS.ash,
-    xp: stats.xp * BOSS_RATIOS.xp,
+    hp: Math.min(VALUE_CEILING, stats.hp * BOSS_RATIOS.hp),
+    damage: Math.max(1, Math.min(VALUE_CEILING, sig3(stats.damage * BOSS_RATIOS.damage))),
+    ash: Math.min(VALUE_CEILING, stats.ash * BOSS_RATIOS.ash),
+    xp: Math.min(VALUE_CEILING, stats.xp * BOSS_RATIOS.xp),
     boss: true,
   },
 });
@@ -374,6 +374,48 @@ function zoneDef(index) {
     ilvl: Math.max(1, Math.min(VALUE_CEILING, Math.round(ZONES[LAST_ZONE_INDEX].ilvl * ILVL_GROWTH ** depth))),
     continent: lname('Die Tiefen'),
   };
+}
+
+// Mit Eintritt in die Aschentiefe richtet sich die flache Ausrüstungs-
+// Skalierung nach der tatsächlichen Gegnerkurve. Das hält Waffen relativ zum
+// Gegnerleben und Rüstung relativ zum Gegnerschaden stabil, ohne die
+// abgestimmte Hauptkampagne zu verändern.
+const ITEM_POWER_ANCHOR_ZONE = LAST_ZONE_INDEX;
+function zoneIndexForIlvl(ilvl) {
+  const value = Math.max(1, Number.isFinite(ilvl) ? ilvl : 1);
+  let nearestMainZone = 0;
+  let nearestLogDistance = Infinity;
+  for (let index = 0; index < MAIN_ZONE_COUNT; index += 1) {
+    const distance = Math.abs(Math.log(ZONES[index].ilvl / value));
+    if (distance < nearestLogDistance) {
+      nearestLogDistance = distance;
+      nearestMainZone = index;
+    }
+  }
+  if (value <= ZONES[LAST_ZONE_INDEX].ilvl) return nearestMainZone;
+  const depth = Math.max(1, Math.round(Math.log(value / ZONES[LAST_ZONE_INDEX].ilvl) / Math.log(ILVL_GROWTH)));
+  return Math.min(MAX_ZONE, LAST_ZONE_INDEX + depth);
+}
+
+function itemStatBase(slot, ilvl, zoneIndex = zoneIndexForIlvl(ilvl)) {
+  const base = slot.stat === 'damage' ? 1 + ilvl * 0.4 : 4 + ilvl * 1.1;
+  if (zoneIndex <= ITEM_POWER_ANCHOR_ZONE) return base;
+  const anchorIlvl = zoneDef(ITEM_POWER_ANCHOR_ZONE).ilvl;
+  const anchorBase = slot.stat === 'damage' ? 1 + anchorIlvl * 0.4 : 4 + anchorIlvl * 1.1;
+  const stat = slot.stat === 'damage' ? 'hp' : 'damage';
+  const anchorEnemyValue = enemyDef(ITEM_POWER_ANCHOR_ZONE).normal[stat];
+  const currentEnemyValue = enemyDef(zoneIndex).normal[stat];
+  const correction = (currentEnemyValue / anchorEnemyValue) / (base / anchorBase);
+  return Math.min(VALUE_CEILING, base * correction);
+}
+
+function enhanceBonusForItem(slotKey, item, enhanceLevel, workshopIlvl) {
+  const slot = gearSlotOf(slotKey);
+  const level = Math.max(itemIlvl(item), workshopIlvl);
+  const rawBase = slot.stat === 'damage' ? 1 + 0.4 * level : 4 + 1.1 * level;
+  const growthCorrection = itemStatBase(slot, level) / rawBase;
+  const scale = slot.stat === 'damage' ? 1 + 0.5 * level : 4 + 2.5 * level;
+  return Math.max(1, Math.round(scale * growthCorrection * (1 + 0.4 * (enhanceLevel - 1))));
 }
 
 // Je Slot fünf Basen in Stufenordnung (Tier 1–5, siehe BASE_TIERS) — der
@@ -1003,7 +1045,26 @@ const gearSlotOf = (key) => GEAR_SLOTS.find((slot) => slot.key === key);
 const pickBase = (slot, ilvl = 1) => {
   const unlocked = slot.bases.filter((base) => (BASE_TIERS[base.tier - 1] ?? BASE_TIERS[0]).unlock <= ilvl);
   const list = unlocked.length ? unlocked : [slot.bases[0]];
-  return list[Math.floor(Math.random() * list.length)];
+  const highestTier = Math.max(...list.map((base) => base.tier));
+  const highestUnlock = BASE_TIERS[highestTier - 1]?.unlock ?? 1;
+  const progression = highestTier < BASE_TIERS.length
+    ? 0
+    : Math.min(1, Math.max(0, Math.log(ilvl / highestUnlock) / Math.log(20)));
+  const powerOf = (base) => {
+    const tier = BASE_TIERS[base.tier - 1] ?? BASE_TIERS[0];
+    const slotPower = slot.stat === 'damage'
+      ? 2 * (base.damageMult ?? 1) + 0.4 * (base.armorShare ?? 0)
+      : 0.5 * (base.hpMult ?? 1) + 0.4 * (base.armorMult ?? 1);
+    return tier.mult * slotPower;
+  };
+  const maxPower = Math.max(...list.map(powerOf));
+  const weights = list.map((base) => 1 / (1 + progression * Math.max(0, maxPower / powerOf(base) - 1) * 3));
+  let roll = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
+  for (let index = 0; index < list.length; index += 1) {
+    roll -= weights[index];
+    if (roll < 0) return list[index];
+  }
+  return list[list.length - 1];
 };
 
 // Basis eines Items nach Namen — fremde Namen (alte oder manipulierte
@@ -1020,13 +1081,15 @@ function rollRarity() {
   return RARITIES[0];
 }
 
-function rollItemValues(slot, rarity, ilvl, baseItem = slot.bases[0]) {
+function rollItemValues(slot, rarity, ilvl, baseItem = slot.bases[0], zoneIndex = zoneIndexForIlvl(ilvl)) {
   // Affixe rollen in Bereichen statt fest — das „perfekte" Stück ist ein
   // Fund, kein Rechenresultat.
   const roll = (min, max) => min + Math.random() * (max - min);
   const rollInt = (min, max) => Math.floor(roll(min, max + 1));
   const tier = BASE_TIERS[baseItem.tier - 1] ?? BASE_TIERS[0];
-  const base = slot.stat === 'damage' ? 1 + ilvl * 0.4 : 4 + ilvl * 1.1;
+  const offenseBase = itemStatBase({ stat: 'damage' }, ilvl, zoneIndex);
+  const defenseBase = itemStatBase({ stat: 'hp' }, ilvl, zoneIndex);
+  const base = slot.stat === 'damage' ? offenseBase : defenseBase;
   const amount = Math.max(1, Math.round(base * tier.mult * rarity.mult * roll(0.85, 1.15)));
   const values = { damage: 0, hp: 0, armor: 0, critChance: 0, critDmg: 0, damagePct: 0, hpPct: 0, armorPct: 0, lifeleech: 0, lifeleechFlat: 0 };
   if (slot.stat === 'damage') {
@@ -1035,7 +1098,7 @@ function rollItemValues(slot, rarity, ilvl, baseItem = slot.bases[0]) {
     values.hp = Math.max(1, Math.round(amount * (baseItem.hpMult ?? 1)));
     values.armor = Math.max(1, Math.round(amount * 0.4 * (baseItem.armorMult ?? 1) * roll(0.85, 1.15)));
   }
-  if (baseItem.armorShare) values.armor += Math.max(1, Math.round(base * baseItem.armorShare * roll(0.85, 1.15)));
+  if (baseItem.armorShare) values.armor += Math.max(1, Math.round(defenseBase * baseItem.armorShare * roll(0.85, 1.15)));
   // Affix-Plätze je Seltenheit, Pool je Slot-Typ, ohne Doppelte. Krit ist
   // hier nur noch ein Affix unter mehreren — die Prägung der Basis verschiebt
   // seinen Wurf.
@@ -1057,11 +1120,11 @@ function rollItemValues(slot, rarity, ilvl, baseItem = slot.bases[0]) {
     } else if (key === 'armorPct') {
       values.armorPct = rollInt(min, max);
     } else if (key === 'flatDamage') {
-      values.damage += Math.max(1, Math.round((1 + ilvl * 0.4) * roll(min, max) * roll(0.85, 1.15)));
+      values.damage += Math.max(1, Math.round(offenseBase * roll(min, max) * roll(0.85, 1.15)));
     } else if (key === 'armorFlat') {
-      values.armor += Math.max(1, Math.round((4 + ilvl * 1.1) * roll(min, max) * roll(0.85, 1.15)));
+      values.armor += Math.max(1, Math.round(defenseBase * roll(min, max) * roll(0.85, 1.15)));
     } else if (key === 'hpFlat') {
-      values.hp += Math.max(1, Math.round((4 + ilvl * 1.1) * roll(min, max) * roll(0.85, 1.15)));
+      values.hp += Math.max(1, Math.round(defenseBase * roll(min, max) * roll(0.85, 1.15)));
     }
   }
   const pctRange = LIFELEECH_PCT_BY_RARITY[rarity.key];
@@ -1071,8 +1134,14 @@ function rollItemValues(slot, rarity, ilvl, baseItem = slot.bases[0]) {
       values.lifeleech = rollInt(pctRange[0], pctRange[1]);
     } else {
       const flat = LIFELEECH_FLAT_BY_RARITY[rarity.key];
-      values.lifeleechFlat = Math.max(1, Math.round((flat.base + ilvl * flat.ilvl) * roll(0.85, 1.15)));
+      values.lifeleechFlat = Math.max(1, Math.round((flat.base + (defenseBase - 4) * (flat.ilvl / 1.1)) * roll(0.85, 1.15)));
     }
+  }
+  // Neue Beute und Saves müssen dieselbe Obergrenze teilen. Sonst kann ein
+  // Tiefenrelikt vor dem nächsten Laden Werte über dem sicheren Zahlenbereich
+  // tragen, obwohl sanitizeItem es beim Laden später auf 1e15 klemmt.
+  for (const key of Object.keys(values)) {
+    values[key] = Math.min(VALUE_CEILING, Math.max(0, Math.round(values[key])));
   }
   return values;
 }
@@ -1154,14 +1223,15 @@ function itemStats(item) {
   return stats;
 }
 
-function itemScore(item) {
+function itemScore(item, critChanceHeadroom = CRIT_CHANCE_CAP) {
   const s = itemStats(item);
   // Lifeleech ist ein Survivability-Bonus, kein Ersatz für Werten — „Bestes
   // anlegen" soll es modest berücksichtigen, nicht zum König krönen.
   const leechBonus = (s.lifeleech > 0 || s.lifeleechFlat > 0) ? s.damage * 0.25 : 0;
   // Prozent-Affixe fließen heuristisch ein — ihr wahres Gewicht hängt vom
   // aktuellen Helden ab, die Faktoren bilden die Größenordnung ab.
-  return s.damage * 2 + s.hp * 0.5 + s.armor + s.critChance * 3
+  const usefulCritChance = Math.min(s.critChance, Math.max(0, critChanceHeadroom));
+  return s.damage * 2 + s.hp * 0.5 + s.armor + usefulCritChance * 3
     + s.critDmg * 1.5 + s.damagePct * 0.8 + s.hpPct * 0.4 + s.armorPct * 0.4
     + leechBonus + (item.mastery ? item.mastery.value * 2 : 0)
     + (item.mastery2 ? item.mastery2.value * 2 : 0);
@@ -1189,11 +1259,13 @@ function itemStatRanges(item) {
   const baseItem = baseOf(slot, item.base);
   const tier = BASE_TIERS[baseItem.tier - 1] ?? BASE_TIERS[0];
   const ilvl = itemIlvl(item);
-  const mainBase = slot.stat === 'damage' ? 1 + ilvl * 0.4 : 4 + ilvl * 1.1;
+  const offenseBase = itemStatBase({ stat: 'damage' }, ilvl);
+  const defenseBase = itemStatBase({ stat: 'hp' }, ilvl);
+  const mainBase = slot.stat === 'damage' ? offenseBase : defenseBase;
   const span = (value) => [Math.max(1, Math.round(value * 0.85)), Math.round(value * 1.15)];
   // Flats rollen am Grundwert ihres Stats — Flatschaden an der Schadens-,
   // Rüstung/LP-Flats an der Rüstungsbasis (4 + ilvl × 1.1).
-  const flatBase = (key) => (key === 'flatDamage' ? 1 + ilvl * 0.4 : 4 + ilvl * 1.1);
+  const flatBase = (key) => (key === 'flatDamage' ? offenseBase : defenseBase);
   const flatMax = (key) => {
     const range = AFFIX_RANGES[key]?.[rarity.key];
     return range ? Math.round(flatBase(key) * range[1] * 1.15) : 0;
@@ -1204,9 +1276,9 @@ function itemStatRanges(item) {
     ranges.damage[1] += flatMax('flatDamage');
     if (item.armor > 0) {
       const flatRange = AFFIX_RANGES.armorFlat[rarity.key];
-      const flatMin = flatRange ? Math.max(1, Math.round((4 + ilvl * 1.1) * flatRange[0] * 0.85)) : 0;
+      const flatMin = flatRange ? Math.max(1, Math.round(defenseBase * flatRange[0] * 0.85)) : 0;
       if (baseItem.armorShare) {
-        const share = span(mainBase * baseItem.armorShare);
+        const share = span(defenseBase * baseItem.armorShare);
         ranges.armor = [share[0], share[1] + flatMax('armorFlat')];
       } else if (flatMin) {
         ranges.armor = [flatMin, flatMax('armorFlat')];
@@ -1236,7 +1308,7 @@ function itemStatRanges(item) {
   if (item.lifeleech > 0 && LIFELEECH_PCT_BY_RARITY[rarity.key]) ranges.lifeleech = [...LIFELEECH_PCT_BY_RARITY[rarity.key]];
   if (item.lifeleechFlat > 0 && LIFELEECH_FLAT_BY_RARITY[rarity.key]) {
     const flat = LIFELEECH_FLAT_BY_RARITY[rarity.key];
-    const value = flat.base + ilvl * flat.ilvl;
+    const value = flat.base + (defenseBase - 4) * (flat.ilvl / 1.1);
     ranges.lifeleechFlat = [Math.max(1, Math.round(value * 0.85)), Math.round(value * 1.15)];
   }
   return ranges;
@@ -1300,7 +1372,7 @@ export {
 
   SKILL_NODES, SKILL_EDGES, SKILL_NODES_BY_ID, skillSigned, SKILL_EFFECT_LABELS, MASTERY_POOL,
 
-  rollMastery, xpNeeded, rarityOf, gearSlotOf, pickBase, baseOf, zoneDef, enemyDef, rollRarity, rollItemValues,
+  rollMastery, xpNeeded, rarityOf, gearSlotOf, pickBase, baseOf, zoneDef, enemyDef, zoneIndexForIlvl, itemStatBase, enhanceBonusForItem, rollRarity, rollItemValues,
 
   itemStats, itemScore, itemStatsText, itemIlvl, itemStatRanges, rollRangesVisible, setRollRanges, normalizeItem, sanitizeItem, asCount, itemNameOf,
 

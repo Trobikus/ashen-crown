@@ -1,4 +1,4 @@
-import { GEAR_SLOTS, RARITIES, LAST_ZONE_INDEX, SKILL_EFFECT_LABELS, gearSlotOf, baseOf, rarityOf, zoneDef, rollItemValues, itemStatsText, itemIlvl, rollMastery, formatNum, itemNameOf } from './data.js';
+import { GEAR_SLOTS, RARITIES, LAST_ZONE_INDEX, SKILL_EFFECT_LABELS, gearSlotOf, baseOf, rarityOf, zoneDef, rollItemValues, itemStatsText, itemIlvl, enhanceBonusForItem, rollMastery, formatNum, itemNameOf } from './data.js';
 
 import { state, craftCostFactor } from './state.js';
 
@@ -12,8 +12,9 @@ import { el } from './dom.js';
 
 
 
-// Die Werkstatt skaliert bewusst nur bis zum letzten Hauptspiel-Ziel:
-// in den Tiefen wächst sie nicht mehr mit (Balance-Siehe tools/balance-sim.mjs).
+// Kosten und Werkstatt-Stufe bleiben am letzten Hauptspiel-Ziel verankert.
+// Die Verstärkung selbst nutzt zusätzlich das ilvl des Gegenstands und wächst
+// damit für Tiefenbeute weiter (Balance-Nachweis: tools/balance-sim.mjs).
 const craftIlvl = () => zoneDef(Math.min(state.cleared, LAST_ZONE_INDEX)).ilvl;
 
 // Umschmieden zieht das Ilvl auf die Werkstatt-Stufe — senkt es aber nie:
@@ -45,9 +46,8 @@ function buildCraftSlots() {
   }
 }
 
-function enhanceBonusValue(slotKey, enhanceLevel) {
-  const scale = gearSlotOf(slotKey).stat === 'damage' ? 1 + 0.5 * craftIlvl() : 4 + 2.5 * craftIlvl();
-  return Math.max(1, Math.round(scale * (1 + 0.4 * (enhanceLevel - 1))));
+function enhanceBonusValue(slotKey, item, enhanceLevel, workshopIlvl = craftIlvl()) {
+  return enhanceBonusForItem(slotKey, item, enhanceLevel, workshopIlvl);
 }
 
 function enhanceCost(item) {
@@ -116,7 +116,7 @@ function craftEnhance(slotKey, hooks) {
   if (state.ash < cost) return;
   state.ash -= cost;
   item.enhance += 1;
-  const bonus = enhanceBonusValue(slotKey, item.enhance);
+  const bonus = enhanceBonusValue(slotKey, item, item.enhance);
   if (gearSlotOf(slotKey).stat === 'damage') {
     item.enhanceBonus = { damage: bonus };
   } else {
@@ -172,8 +172,8 @@ function renderCraftDetail() {
   const rarity = rarityOf(item.rarity);
   const slot = gearSlotOf(selectedCraftSlot);
   const eCost = enhanceCost(item);
-  const curBonus = enhanceBonusValue(selectedCraftSlot, item.enhance);
-  const nextBonus = enhanceBonusValue(selectedCraftSlot, item.enhance + 1);
+  const curBonus = item.enhanceBonus?.[slot.stat] ?? 0;
+  const nextBonus = enhanceBonusValue(selectedCraftSlot, item, item.enhance + 1);
   const enhancePreview = slot.stat === 'damage'
     ? t('+{n} Schaden', { n: formatNum(nextBonus - curBonus) })
     : `${t('+{n} Lebenskraft', { n: formatNum(nextBonus - curBonus) })} · ${t('+{n} Rüstung', { n: formatNum(Math.max(1, Math.round((nextBonus - curBonus) * 0.4))) })}`;
@@ -270,4 +270,4 @@ export function bindCraftEvents(hooks) {
 
 
 
-export { buildCraftSlots, renderCrafting };
+export { buildCraftSlots, renderCrafting, enhanceBonusValue };

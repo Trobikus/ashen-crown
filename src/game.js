@@ -9,7 +9,7 @@
 // Rendern, Szenenwechsel, Lebenskraft und Kampfhelfer als Dienste an.
 import { el, cacheDom } from './dom.js';
 
-import { state, settings, inventoryCap, deathPenalty, ashGainFactor, xpGainFactor, hubRegenFactor, deathReviveShare } from './state.js';
+import { state, settings, inventoryCap, deathPenalty, ashGainFactor, xpGainFactor, hubRegenFactor, deathReviveShare, addAsh } from './state.js';
 
 import { loadSettings, saveSettings, applySettings } from './settings.js';
 
@@ -381,7 +381,7 @@ function killEnemy() {
   // Safedrop: Der erste Elite-Kill eines Gebiets garantiert ein Stück.
   const eliteSafedrop = enemy.type === 'elite' && !state.safedropZones[state.zone];
   if (eliteSafedrop) state.safedropZones[state.zone] = 1;
-  state.ash += Math.round(def.ash * (1 + statBonus('ash') / 100) * ashGainFactor());
+  addAsh(Math.round(def.ash * (1 + statBonus('ash') / 100) * ashGainFactor()));
   // Gegner unter dem Helden-Niveau tragen weniger bis keine Erfahrung bei.
   gainXp(Math.round(def.xp * enemyXpMultiplier(enemy.level, state.level)));
   rollDrop(enemy.type, eliteSafedrop);
@@ -406,14 +406,14 @@ function killEnemy() {
     // ein Legendärstück mit zwei Meisterschaften und gesicherter Lifeleech.
     let relicLine = '';
     if (state.zone >= MAIN_ZONE_COUNT && firstClear) {
-      const relic = buildDepthRelic(zoneDef(state.zone).ilvl);
+      const relic = buildDepthRelic(zoneDef(state.zone).ilvl, state.zone);
       if (state.inventory.length < inventoryCap()) {
         grantItem(relic);
         toast(t('Tiefenrelikt erbeutet: {name}', { name: itemNameOf(relic) }), '#c1663a');
         relicLine = t('<br><br>Tiefenrelikt erbeutet: <strong>{name}</strong> — Legendär mit zwei Meisterschaften und gesicherter Lifeleech.', { name: itemNameOf(relic) });
       } else {
         const ash = itemSellValue(relic);
-        state.ash += ash;
+        addAsh(ash);
         toast(t('Tiefenrelikt — Inventar voll: +{n} Asche', { n: formatNum(ash) }), '#c1663a');
         relicLine = t('<br><br>Tiefenrelikt erbeutet — das Inventar war voll: +{n} Asche.', { n: formatNum(ash) });
       }
@@ -461,7 +461,7 @@ function killEcho() {
     relicLine = t('Seine Klinge bleibt: <strong>{item}</strong> — mit dem Gedächtnis all ihrer Beutezüge.', { item: itemNameOf(relic) });
   } else {
     const ash = itemSellValue(relic);
-    state.ash += ash;
+    addAsh(ash);
     relicLine = t('Seine Klinge verflüchtigt sich — das Inventar war voll: +{n} Asche.', { n: formatNum(ash) });
   }
   sfx.kill();

@@ -81,6 +81,16 @@ assert(S.offlineCapMs() === 20 * 60 * 60 * 1000, `Tiefenkunde 3 → 20 h Offline
 assert(S.craftCostFactor() === 0.85, `Werkstatthandwerk 3 → 85 % Werkstatt-Kosten (${S.craftCostFactor()})`);
 S.state.shopPurchases = { beutelschein: 0, zollerlass: 0, aschesegen: 0, tiefenkunde: 0, werkstatthandwerk: 0 };
 assert(S.inventoryCap() === 40 && S.offlineCapMs() === 8 * 60 * 60 * 1000, 'ohne Käufe: Basis 40 Plätze / 8 h');
+S.state.ash = 1e15 - 5;
+S.addAsh(10);
+assert(S.state.ash === 1e15, 'Aschegewinn sättigt zur Laufzeit an der Save-Wertgrenze');
+S.addAsh(Infinity);
+assert(S.state.ash === 1e15, 'nicht endlicher Aschegewinn kann die Obergrenze nicht umgehen');
+S.state.ash = 0;
+const critScoreBase = { damage: 0, hp: 0, armor: 0, critChance: 0, critDmg: 0, damagePct: 0, hpPct: 0, armorPct: 0, lifeleech: 0, lifeleechFlat: 0 };
+const critScoreItem = { ...critScoreBase, critChance: 10 };
+assert(D.itemScore(critScoreItem, 0) === D.itemScore(critScoreBase, 0), 'Krit-Affix zählt beim Anlegen nicht über die verbleibende Kritchance hinaus');
+assert(D.itemScore(critScoreItem, 10) > D.itemScore(critScoreBase, 10), 'Krit-Affix behält seinen Wert unterhalb des Kritlimits');
 // Neue Käufe (0.18.1+): die fünf Faktoren greifen an ihren Hebeln.
 S.state.shopPurchases.kriegerherz = 3;
 S.state.shopPurchases.wuchtschlag = 3;
@@ -132,6 +142,40 @@ st.skills = ['start'];
 // ——— Werkstatt-Kosten beachten den Rabatt (crafting.js) ———
 const C = await import('../src/crafting.js');
 assert(typeof C.renderCrafting === 'function', 'crafting.js lädt isoliert in Node');
+const itemAnchorIndex = D.LAST_ZONE_INDEX;
+const itemDepthIndex = itemAnchorIndex + 30;
+const anchorZone = D.zoneDef(itemAnchorIndex);
+const depthZone = D.zoneDef(itemDepthIndex);
+const anchorEnemy = D.enemyDef(itemAnchorIndex).normal;
+const depthEnemy = D.enemyDef(itemDepthIndex).normal;
+const weaponSlot = D.GEAR_SLOTS.find((slot) => slot.key === 'waffe');
+const chestSlot = D.GEAR_SLOTS.find((slot) => slot.key === 'brust');
+const tierFiveWeapon = weaponSlot.bases.find((base) => base.tier === 5);
+const tierFiveChest = chestSlot.bases.find((base) => base.tier === 5);
+const savedRandom = Math.random;
+let anchorWeapon, depthWeapon, anchorChest, depthChest, newlyUnlockedBase, lateBase;
+try {
+  Math.random = () => 0.5;
+  anchorWeapon = D.rollItemValues(weaponSlot, D.rarityOf('legendär'), anchorZone.ilvl, tierFiveWeapon, itemAnchorIndex);
+  depthWeapon = D.rollItemValues(weaponSlot, D.rarityOf('legendär'), depthZone.ilvl, tierFiveWeapon, itemDepthIndex);
+  anchorChest = D.rollItemValues(chestSlot, D.rarityOf('legendär'), anchorZone.ilvl, tierFiveChest, itemAnchorIndex);
+  depthChest = D.rollItemValues(chestSlot, D.rarityOf('legendär'), depthZone.ilvl, tierFiveChest, itemDepthIndex);
+  newlyUnlockedBase = D.pickBase(weaponSlot, D.zoneDef(22).ilvl);
+  lateBase = D.pickBase(weaponSlot, anchorZone.ilvl);
+} finally {
+  Math.random = savedRandom;
+}
+const weaponAnchorRatio = anchorWeapon.damage / anchorEnemy.hp;
+const weaponDepthRatio = depthWeapon.damage / depthEnemy.hp;
+const chestAnchorRatio = anchorChest.hp / anchorEnemy.damage;
+const chestDepthRatio = depthChest.hp / depthEnemy.damage;
+assert(Math.abs(weaponDepthRatio / weaponAnchorRatio - 1) < 0.005, `Waffenstärke bleibt relativ zum Gegnerleben bis Tiefe 30 stabil (${(weaponAnchorRatio * 100).toFixed(3)} % → ${(weaponDepthRatio * 100).toFixed(3)} %)`);
+assert(Math.abs(chestDepthRatio / chestAnchorRatio - 1) < 0.005, `Rüstungsleben bleibt relativ zum Gegnerschaden bis Tiefe 30 stabil (${(chestAnchorRatio * 100).toFixed(1)} % → ${(chestDepthRatio * 100).toFixed(1)} %)`);
+assert(newlyUnlockedBase.tier < 4 && lateBase.tier === 4, `späte Waffenbasiswahl bevorzugt die stärkere Prägung statt blind nur die höchste Stufe (${newlyUnlockedBase.tier} → ${lateBase.tier})`);
+const anchorEnhance = C.enhanceBonusValue('waffe', { ilvl: anchorZone.ilvl }, 1, anchorZone.ilvl);
+const depthEnhance = C.enhanceBonusValue('waffe', { ilvl: depthZone.ilvl }, 1, anchorZone.ilvl);
+const enemyHpGrowth = depthEnemy.hp / anchorEnemy.hp;
+assert(Math.abs((depthEnhance / anchorEnhance) / enemyHpGrowth - 1) < 0.01, `Tiefen-Verstärkung folgt dem Itemlevel und der Gegnerkurve (${(depthEnhance / anchorEnhance).toFixed(1)}× / ${enemyHpGrowth.toFixed(1)}×)`);
 
 // ——— Prestige: Kronenasche & Vermächtnis (prestige.js) ———
 const P = await import('../src/prestige.js');
@@ -226,6 +270,10 @@ BUS.provide('heroHp', { get: () => st.hp, set: (v) => { st.hp = v; } });
 BUS.provide('gainXp', (xp) => { st.xp += xp; });
 BUS.provide('takeDeathToll', () => 0);
 const OFF = await import('../src/offline.js');
+assert(OFF.offlineDurationMs(100000, 70000, 8 * 60 * 60 * 1000) === 30000, 'Offline-Dauer: gültige Zeitdifferenz wird unverändert übernommen');
+assert(OFF.offlineDurationMs(100000, 200000, 8 * 60 * 60 * 1000) === 0, 'Offline-Dauer: rückwärts gestellte Uhr erzeugt keinen Fortschritt');
+assert(OFF.offlineDurationMs(100000, 0, 8 * 60 * 60 * 1000) === 0, 'Offline-Dauer: fehlender Zeitstempel erzeugt keine Gutschrift');
+assert(OFF.offlineDurationMs(40 * 60 * 60 * 1000, 0.5 * 60 * 60 * 1000, 8 * 60 * 60 * 1000) === 8 * 60 * 60 * 1000, 'Offline-Dauer: großer Uhrsprung bleibt auf dem Offline-Cap begrenzt');
 S.settings.offlineProgress = true;
 st.inField = true;
 st.zone = 40; // tiefe Zone gegen Schaden 1: Der nächste Kampf dauert Jahrzehnte
@@ -273,6 +321,16 @@ assert(SV.loadSave(), 'extreme aber endliche Spielstandwerte lassen sich kontrol
 assert(st.level === 100000 && st.xp < D.xpNeeded(st.level), `Level und Rest-EP bleiben begrenzt (${st.level}/${st.xp})`);
 assert(st.ash === 1e15 && st.damage === 1e15 && st.maxHp === 1e15, 'Kernwerte werden auf die Spielwert-Obergrenze geklemmt');
 assert(st.equipment.waffe.damage === 1e15 && st.equipment.waffe.critDmg === 1e15, 'Itemwerte werden auf die Spielwert-Obergrenze geklemmt');
+
+// Späte Tiefen: Elite-/Boss-Multiplikatoren und neue Gegenstände dürfen die
+// gemeinsame Werteobergrenze auch vor einem Save/Load nicht überschreiten.
+const finalDepthEnemies = D.enemyDef(D.MAX_ZONE);
+const finalDepthValues = Object.values(finalDepthEnemies).flatMap((enemy) => ['hp', 'damage', 'ash', 'xp'].map((key) => enemy[key]));
+assert(finalDepthValues.every((value) => Number.isFinite(value) && value <= 1e15 && Number.isSafeInteger(Math.round(value))), 'Zone 9999: Gegnerwerte bleiben endlich, gedeckelt und präzise');
+const maxTierArmorSlot = D.GEAR_SLOTS.find((slot) => slot.key === 'brust');
+const maxTierArmor = maxTierArmorSlot.bases.find((base) => base.tier === 5);
+const lateRelicRoll = D.rollItemValues(maxTierArmorSlot, D.rarityOf('legendär'), D.zoneDef(D.MAX_ZONE).ilvl, maxTierArmor);
+assert(Object.values(lateRelicRoll).every((value) => Number.isFinite(value) && value <= 1e15 && Number.isSafeInteger(Math.round(value))), 'Zone 9999: Legendärwerte überschreiten weder Zahlen- noch Save-Grenze');
 
 console.log(failed ? `\n${failed} Check(s) fehlgeschlagen.` : '\nAlle Smoke-Checks bestanden.');
 process.exit(failed ? 1 : 0);
