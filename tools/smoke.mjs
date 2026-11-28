@@ -211,9 +211,13 @@ assert(IT.itemNameOf(relict).startsWith('Nachhallrelikt: '), `itemNameOf erkennt
 // sonst zöge ein erneuter Start dieselbe Zeitspanne erneut zur Simulation.
 const BUS = await import('../src/bus.js');
 const backing = new Map();
+const mainSaveWrites = [];
 globalThis.localStorage = {
   getItem: (k) => (backing.has(k) ? backing.get(k) : null),
-  setItem: (k, v) => backing.set(k, String(v)),
+  setItem: (k, v) => {
+    backing.set(k, String(v));
+    if (k === S.SAVE_KEY) mainSaveWrites.push(JSON.parse(String(v)));
+  },
   removeItem: (k) => backing.delete(k),
 };
 globalThis.document = { getElementById: () => null };
@@ -228,10 +232,12 @@ st.zone = 40; // tiefe Zone gegen Schaden 1: Der nächste Kampf dauert Jahrzehnt
 st.zoneKills = 0;
 st.damage = 1;
 st.lastSeen = Date.now() - (D.OFFLINE_MIN_GAP_MS + 1000); // 31 s offline — zu kurz für den Kill
+mainSaveWrites.length = 0;
 OFF.applyOfflineProgress();
 const persisted = backing.has(S.SAVE_KEY) ? JSON.parse(backing.get(S.SAVE_KEY)) : null;
 assert(persisted?.inField === false, `Offline-Abschluss ohne Kill wird gespeichert (inField=${persisted?.inField})`);
 assert(persisted?.lastSeen > Date.now() - 60000, 'lastSeen beim Abschluss aktualisiert (keine Doppel-Simulation)');
+assert(mainSaveWrites.length === 2 && mainSaveWrites[0].inField === false && mainSaveWrites[0].kills === st.kills, 'Offline-Checkpoint wird vor der Simulation geschrieben');
 assert(OFF.consumeOfflineSummary() === null, 'ohne Kill/Tod gibt es keine Zusammenfassung');
 
 // Gegenprobe: killbarer Fall speichert und zeigt die Zusammenfassung.
@@ -244,12 +250,29 @@ st.hp = 100000;
 st.inField = true;
 st.lastSeen = Date.now() - (D.OFFLINE_MIN_GAP_MS + 60000);
 backing.clear();
+mainSaveWrites.length = 0;
 OFF.applyOfflineProgress();
 const rich = backing.has(S.SAVE_KEY) ? JSON.parse(backing.get(S.SAVE_KEY)) : null;
 assert(rich?.inField === false && (rich?.kills ?? 0) > killsBefore, `killbarer Fall: gespeichert mit Kills (${(rich?.kills ?? 0) - killsBefore} offline)`);
+assert(mainSaveWrites.length === 2 && mainSaveWrites[0].kills === killsBefore && mainSaveWrites[1].kills > killsBefore, 'Crash-Checkpoint verhindert erneute Gutschrift derselben Offline-Zeit');
 assert(typeof OFF.consumeOfflineSummary() === 'string', 'killbarer Fall: Zusammenfassung steht bereit');
 st.inField = false;
 st.damage = 2;
+
+// ——— Spielstand-Härtung: endliche Extremwerte werden spielbar geklemmt ———
+const SV = await import('../src/saveio.js');
+backing.set(S.SAVE_KEY, JSON.stringify({
+  level: 1e308,
+  ash: 1e308,
+  xp: 1e308,
+  maxHp: 1e308,
+  damage: 1e308,
+  equipment: { waffe: { slot: 'waffe', rarity: 'legendär', damage: 1e308, critDmg: 1e308 } },
+}));
+assert(SV.loadSave(), 'extreme aber endliche Spielstandwerte lassen sich kontrolliert laden');
+assert(st.level === 100000 && st.xp < D.xpNeeded(st.level), `Level und Rest-EP bleiben begrenzt (${st.level}/${st.xp})`);
+assert(st.ash === 1e15 && st.damage === 1e15 && st.maxHp === 1e15, 'Kernwerte werden auf die Spielwert-Obergrenze geklemmt');
+assert(st.equipment.waffe.damage === 1e15 && st.equipment.waffe.critDmg === 1e15, 'Itemwerte werden auf die Spielwert-Obergrenze geklemmt');
 
 console.log(failed ? `\n${failed} Check(s) fehlgeschlagen.` : '\nAlle Smoke-Checks bestanden.');
 process.exit(failed ? 1 : 0);

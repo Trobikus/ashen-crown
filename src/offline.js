@@ -97,6 +97,10 @@ function applyOfflineProgress() {
     return;
   }
   const capped = Math.min(elapsed, offlineCapMs());
+  // Den Zeitstempel und den Feldzustand vor der Simulation sichern. Falls
+  // der Prozess während der Offline-Berechnung beendet wird, darf der nächste
+  // Start denselben Zeitraum nicht ein zweites Mal gutschreiben.
+  save();
   const heroHpService = use('heroHp');
   const ashBefore = state.ash;
   const levelBefore = state.level;
@@ -131,10 +135,8 @@ function applyOfflineProgress() {
     summary += '.';
   }
   // Abschluss immer persistieren (save() fängt blockierten Speicher selbst
-  // ab): Auch ohne Kill oder Tod — die Zeit reichte für keinen Kampf, oder
-  // eine Boss-Wand ohne Ausweichgebiet stoppte sofort — muss inField = false
-  // und der neue lastSeen stehen, sonst zöge ein erneuter Start dieselbe
-  // Zeitspanne nochmal zur Simulation heran.
+  // ab): Auch ohne Kill oder Tod muss der simulierte Fortschritt gespeichert
+  // werden.
   if (kills > 0 || result === 'died') offlineSummary = summary;
   save();
 }

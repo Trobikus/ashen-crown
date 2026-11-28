@@ -10,24 +10,15 @@ jobs:
     name: Build (Web)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Die Web-Gates leben in der Composite-Action — derselbe Satz läuft
       # im Release-Workflow vor jedem Publish (.github/actions/web-gates).
       - uses: ./.github/actions/web-gates
 
-  rust:
-    name: Check (Tauri/Rust)
+  desktop-smoke:
+    name: Desktop smoke (Tauri)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: cargo check
-        working-directory: src-tauri
-        run: cargo check --locked
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/desktop-smoke

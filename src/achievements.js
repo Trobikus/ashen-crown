@@ -2,7 +2,7 @@
 // Speicherlogik, nur IDs im Spielstand (state.achievements). check entscheidet
 // den Unlock, progress liefert [aktuell, Ziel] für die Anzeige, ruhm ist die
 // Währung, die jeder Errungenschaft beim Erringen gewachsen ist.
-import { ZONE_ENEMIES, memoryTier } from './data.js';
+import { ZONE_ENEMIES, memoryTier, asCount } from './data.js';
 
 const dropTotal = (s) => Object.values(s.drops ?? {}).reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
 const dropOf = (s, key) => s.drops?.[key] ?? 0;
@@ -160,7 +160,7 @@ export function sanitizeShopPurchases(purchases, ruhmAusgegeben) {
     clean[kind] = level;
     for (let i = 0; i < level; i += 1) spend += def.levels[i];
   }
-  const rerolls = Math.max(0, (Number.isFinite(ruhmAusgegeben) ? ruhmAusgegeben : 0) - spend);
+  const rerolls = Math.max(0, asCount(ruhmAusgegeben) - spend);
   return { purchases: clean, ruhmAusgegeben: spend + rerolls };
 }
 

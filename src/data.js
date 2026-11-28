@@ -1098,7 +1098,9 @@ function normalizeItem(item) {
 }
 
 // Zahlen-Härtung: Nicht-Zahlen und Unendlichkeiten werden zu 0.
-const asCount = (value) => (typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0);
+const asCount = (value) => (typeof value === 'number' && Number.isFinite(value)
+  ? Math.min(VALUE_CEILING, Math.max(0, Math.trunc(value)))
+  : 0);
 
 // Sanitizing für Spielstand-Items: Ungültige werden verworfen (null), defekte
 // Felder repariert — ein korrupter Spielstand darf den Render-Loop nie crashen.

@@ -3,7 +3,7 @@
 // dem rohen Spielstand, bevor etwas davon den echten Spielstand berührt —
 // ein böser Spielstand darf nie den Render-Loop crashen.
 import { state, SAVE_KEY, SAVE_VERSION } from './state.js';
-import { GEAR_SLOTS, RARITIES, SKILL_TREE_UNLOCK_LEVEL, MAX_ZONE, sanitizeItem, asCount } from './data.js';
+import { GEAR_SLOTS, RARITIES, SKILL_TREE_UNLOCK_LEVEL, MAX_ZONE, sanitizeItem, asCount, xpNeeded } from './data.js';
 import { t } from './i18n.js';
 import { MAX_SKILL_POINTS, sanitizeSkills } from './skilltree.js';
 import { sanitizeAchievements, sanitizeShopPurchases } from './achievements.js';
@@ -18,6 +18,12 @@ import { use } from './bus.js';
 const BACKUP_KEYS = ['ashen-crown-save.bak1', 'ashen-crown-save.bak2', 'ashen-crown-save.bak3'];
 
 const BACKUP_MIN_GAP_MS = 10 * 60 * 1000;
+
+// Obergrenzen für importierte oder beschädigte Zahlen. Die Spielwelt selbst
+// deckelt ihre skalierten Werte bei 1e15; die Heldenstufe bleibt großzügig
+// über dem höchsten Gegnerlevel der Zone 9999.
+const SAVE_VALUE_CEILING = 1e15;
+const SAVE_LEVEL_CEILING = 100000;
 
 // True zwischen „Spielstand zurücksetzen" und dem Reload: in diesem Fenster
 // darf kein save() den alten Zustand zurück ins localStorage schreiben.
@@ -113,18 +119,22 @@ function rotateBackups(force = false) {
 // verworfen, ein böser Spielstand darf nie den Render-Loop crashen.
 function prepareSave(data) {
   migrateSave(data);
-  data.ash = Math.max(0, asNumber(data.ash, 0));
-  data.xp = Math.max(0, asNumber(data.xp, 0));
-  data.level = Math.max(1, asNumber(data.level, 1));
-  data.maxHp = Math.max(1, asNumber(data.maxHp, 30));
-  data.hp = Math.max(0, asNumber(data.hp, 0));
-  data.damage = Math.max(1, asNumber(data.damage, 2));
-  data.kills = Math.max(0, asNumber(data.kills, 0));
-  data.zoneKills = Math.max(0, asNumber(data.zoneKills, 0));
-  data.statPoints = Math.max(0, asNumber(data.statPoints, 0));
-  data.armorBase = Math.max(0, asNumber(data.armorBase, 0));
-  data.critBonus = Math.max(0, asNumber(data.critBonus, 0));
-  data.skillPoints = Math.max(0, asNumber(data.skillPoints, 0));
+  const bounded = (value, fallback, min = 0) => Math.min(SAVE_VALUE_CEILING, Math.max(min, asNumber(value, fallback)));
+  data.ash = bounded(data.ash, 0);
+  data.level = Math.min(SAVE_LEVEL_CEILING, Math.max(1, Math.trunc(asNumber(data.level, 1))));
+  // XP ist Rest bis zum nächsten Level. Klemmen verhindert, dass ein
+  // importierter Riesenwert beim nächsten Kill Millionen Level-Schleifen
+  // auslöst oder den Fortschrittsbalken aus dem gültigen Bereich schiebt.
+  data.xp = Math.min(xpNeeded(data.level) - 1, bounded(data.xp, 0));
+  data.maxHp = bounded(data.maxHp, 30, 1);
+  data.hp = bounded(data.hp, 0);
+  data.damage = bounded(data.damage, 2, 1);
+  data.kills = bounded(data.kills, 0);
+  data.zoneKills = bounded(data.zoneKills, 0);
+  data.statPoints = bounded(data.statPoints, 0);
+  data.armorBase = bounded(data.armorBase, 0);
+  data.critBonus = bounded(data.critBonus, 0);
+  data.skillPoints = bounded(data.skillPoints, 0);
   data.itemSeq = asCount(data.itemSeq);
   const rawEquipment = data.equipment && typeof data.equipment === 'object' && !Array.isArray(data.equipment)
     ? data.equipment
@@ -176,10 +186,10 @@ function prepareSave(data) {
   if (!data.heroName) data.heroName = 'Held';
   // Statistik-Zähler: Alte Spielstände starten bei null, kaputte Werte
   // werden auf sichere Grenzen gezogen.
-  data.deaths = Math.max(0, asNumber(data.deaths, 0));
-  data.playtimeMs = Math.max(0, asNumber(data.playtimeMs, 0));
+  data.deaths = bounded(data.deaths, 0);
+  data.playtimeMs = bounded(data.playtimeMs, 0);
   data.drops = data.drops && typeof data.drops === 'object' && !Array.isArray(data.drops) ? data.drops : {};
-  for (const rarity of RARITIES) data.drops[rarity.key] = Math.max(0, asNumber(data.drops[rarity.key], 0));
+  for (const rarity of RARITIES) data.drops[rarity.key] = bounded(data.drops[rarity.key], 0);
   // Bestiarium (Name → Kill-Zähler) und Errungenschaften (ID-Liste):
   // Fremdes wird verworfen, Überlängen geklemmt, Nullen verworfen.
   data.bestiary = data.bestiary && typeof data.bestiary === 'object' && !Array.isArray(data.bestiary) ? data.bestiary : {};
@@ -199,10 +209,10 @@ function prepareSave(data) {
   // konsistent — Einkaufsanteil exakt aus den Stufen, Rest = Rerolls.
   const shop = sanitizeShopPurchases(data.shopPurchases, data.ruhmAusgegeben);
   data.shopPurchases = shop.purchases;
-  data.ruhmAusgegeben = shop.ruhmAusgegeben;
+  data.ruhmAusgegeben = bounded(shop.ruhmAusgegeben, 0);
   // Prestige: Kronenasche-Buch und Vermächtnis-Stufen (nur bekannte Titel, 0–3).
-  data.kronenascheEarned = Math.max(0, asNumber(data.kronenascheEarned, 0));
-  data.kronenascheAusgegeben = Math.min(data.kronenascheEarned, Math.max(0, asNumber(data.kronenascheAusgegeben, 0)));
+  data.kronenascheEarned = bounded(data.kronenascheEarned, 0);
+  data.kronenascheAusgegeben = Math.min(data.kronenascheEarned, bounded(data.kronenascheAusgegeben, 0));
   data.prestigeRuns = Math.max(0, Math.min(99999, Math.trunc(asNumber(data.prestigeRuns, 0))));
   data.legacy = data.legacy && typeof data.legacy === 'object' && !Array.isArray(data.legacy) ? data.legacy : {};
   const cleanLegacy = {};
@@ -371,11 +381,17 @@ async function importSave() {
     flashButton(button, t('Ungültige Datei'));
     return;
   }
+  try {
+    prepareSave(data);
+  } catch {
+    flashButton(button, t('Ungültige Datei'));
+    return;
+  }
   rotateBackups(true);
   // Schlägt das Schreiben fehl (blockierter Speicher), bleibt der alte Stand
   // stehen — ein Reload würde dem Spieler sonst einen Import vorgaukeln,
   // der nicht stattfand.
-  if (!writeStorage(SAVE_KEY, JSON.stringify(migrateSave(data)))) return;
+  if (!writeStorage(SAVE_KEY, JSON.stringify(data))) return;
   location.reload();
 }
 
