@@ -4,10 +4,17 @@
 import { readStorage, writeStorage } from './storage.js';
 
 export const PATCH_NOTES = {
-  version: '0.22.1',
+  version: '0.22.2',
   date: '28.11.2026',
-  headline: 'Härtung — Spielstände und Release-Kette',
+  headline: 'Endgame — Ausrüstung wächst mit den Tiefen',
   sections: [
+    {
+      heading: '0.22.2 — Endgame-Ausrüstung und Balance',
+      items: [
+        'Gegenstandswerte und Werkstattverstärkungen wachsen in den Tiefen entlang der Gegnerkurve weiter. Die automatische Ausrüstungswahl berücksichtigt jetzt die verbleibende Kritchance; späte Gegenstandsbases werden nach ihrer tatsächlichen Stärke gewichtet.',
+        'Die Tiefen-Balance wird über mehrere Spielprofile und Seeds geprüft. Die bestehende Zahlengrenze bleibt bestehen; sehr tiefe Werte können deshalb weiterhin sättigen.',
+      ],
+    },
     {
       heading: '0.22.1 — Härtung und Zuverlässigkeit',
       items: [

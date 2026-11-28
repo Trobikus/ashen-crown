@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an Ashen Crown werden hier dokumentiert.
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/);
 Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.22.2] — 2026-11-28
+
+### Verbessert
+- Gegenstandswerte und Werkstattverstärkungen folgen in den Tiefen der
+  Gegnerkurve statt an der letzten Hauptspielzone stehenzubleiben.
+- Die bestehende Basiswahl bevorzugt im späten Spiel häufiger Gegenstände mit
+  höherer tatsächlicher Stärke, ohne alte Basen oder ihre Nischen zu entfernen.
+- „Bestes anlegen“ berücksichtigt die verbleibende Kritchance; Kritchance über
+  dem Heldenlimit zählt nicht länger als zusätzlicher Gegenstandswert.
+- Mehr-Seed-Prüfungen für Kampagne, Tiefen und Prestige decken die geänderten
+  Zusammenhänge ab. Die bestehende Zahlengrenze bleibt als Schutz erhalten.
+
 ## [0.22.1] — 2026-11-28
 
 ### Gehärtet
