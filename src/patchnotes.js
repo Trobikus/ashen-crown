@@ -4,10 +4,17 @@
 import { readStorage, writeStorage } from './storage.js';
 
 export const PATCH_NOTES = {
-  version: '0.22.0',
-  date: '24.10.2026',
-  headline: 'Neu — Die Asche erinnert sich: Gedächtnis & Nachhall',
+  version: '0.22.1',
+  date: '28.11.2026',
+  headline: 'Härtung — Spielstände und Release-Kette',
   sections: [
+    {
+      heading: '0.22.1 — Härtung und Zuverlässigkeit',
+      items: [
+        'Spielstände und Importe werden an den Grenzen geprüft und auf sichere Wertebereiche begrenzt. Offline-Fortschritt wird vor der Simulation gespeichert, damit ein Abbruch dieselbe Zeit nicht erneut gutschreibt.',
+        'Die Windows-Desktop-Version wird vor Releases installiert und gestartet. Web- und Desktop-Prüfungen müssen erfolgreich sein, bevor GitHub- und itch.io-Veröffentlichungen beginnen.',
+      ],
+    },
     {
       heading: '0.22.0 — Gedächtnis & Nachhall',
       items: [

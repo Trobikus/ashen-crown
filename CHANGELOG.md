@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen an Ashen Crown werden hier dokumentiert.
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/);
 Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.22.1] — 2026-11-28
+
+### Gehärtet
+- Offline-Fortschritt wird vor der Simulation gespeichert, damit ein Prozessabbruch
+  dieselbe Offline-Zeit nicht erneut gutschreibt. Die Systemuhr bleibt lokal und
+  kann Offline-Belohnungen beeinflussen; das ist in `SECURITY.md` dokumentiert.
+- Spielstand- und Importwerte werden validiert und auf definierte Obergrenzen
+  geklemmt.
+- Der Windows-Desktop-Build wird installiert und gestartet, bevor ein Release
+  veröffentlicht wird. itch.io wird erst nach erfolgreichem Release aktualisiert.
+- GitHub-Actions sind auf unveränderliche Commit-SHAs und pnpm auf Version 11.24.0
+  festgelegt.
+
 ## [0.22.0] — 2026-10-24
 
 ### Neu
