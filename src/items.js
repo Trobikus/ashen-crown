@@ -99,7 +99,7 @@ function bindDragAndDrop() {
 
   el.inventoryGrid.addEventListener('dragstart', (e) => {
     const cell = e.target.closest?.('.inv-cell');
-    if (!cell || sellMode) {
+    if (!cell || sellMode || lockMode) {
       e.preventDefault();
       return;
     }
@@ -146,7 +146,17 @@ function bindDragAndDrop() {
 
 let gearDirty = true;
 let sellMode = false;
+let lockMode = false;
 const selectedForSale = new Set();
+
+// Legendäres in der Auswahl: Der erste Klick auf „verkaufen" fragt nur nach.
+let sellArmed = false;
+let sellArmTimer = null;
+
+function disarmSale() {
+  clearTimeout(sellArmTimer);
+  sellArmed = false;
+}
 
 let hooks = { clampHp: () => {}, save: () => {}, render: () => {} };
 
@@ -174,7 +184,10 @@ export function initItems(deps) {
 
 export function selectAllForSale() {
 
-  for (const item of state.inventory) selectedForSale.add(item.id);
+  // Legendäres und Gesperrtes bleibt außen vor — beides geht nur bewusst weg.
+  for (const item of state.inventory) {
+    if (!item.locked && item.rarity !== 'legendär') selectedForSale.add(item.id);
+  }
 
   gearDirty = true;
 
@@ -192,7 +205,15 @@ export function handleInventoryClick(e) {
 
   const id = Number(cell.dataset.id);
 
-  if (sellMode) {
+  if (lockMode) {
+
+    toggleLock(id);
+
+  } else if (sellMode) {
+
+    if (state.inventory.find((item) => item.id === id)?.locked) return;
+
+    disarmSale();
 
     if (selectedForSale.has(id)) selectedForSale.delete(id);
 
@@ -224,6 +245,8 @@ export function sellButtonAction() {
 // (sonst bliebe das getragene Gear bis zum nächsten Drop im DOM stehen).
 export function resetGearForPrestige() {
   sellMode = false;
+  lockMode = false;
+  disarmSale();
   selectedForSale.clear();
   gearDirty = true;
 }
@@ -238,6 +261,12 @@ export function renderGearIfDirty() {
 
   el.sellAllButton.hidden = !sellMode;
 
+  el.lockButton.textContent = lockMode ? t('Fertig') : t('Stücke sperren');
+
+  el.lockButton.classList.toggle('armed', lockMode);
+
+  el.sellButton.classList.toggle('armed', sellArmed);
+
   let saleAsh = 0;
 
   for (const item of state.inventory) {
@@ -248,7 +277,11 @@ export function renderGearIfDirty() {
 
   el.sellButton.textContent = sellMode
 
-    ? selectedForSale.size
+    ? sellArmed
+
+      ? t('Legendäres verkaufen? Erneut klicken')
+
+      : selectedForSale.size
 
       ? t('{n} verkaufen · {n2} Asche', { n: selectedForSale.size, n2: formatNum(saleAsh) })
 
@@ -303,7 +336,7 @@ const autoSellThreshold = () => {
   const item = generateItem();
   state.drops[item.rarity] = (state.drops[item.rarity] ?? 0) + 1;
   const autoSold = RARITIES.findIndex((rarity) => rarity.key === item.rarity) < autoSellThreshold();
-  if (autoSold || state.inventory.length >= inventoryCap()) {
+  if (autoSold || (state.inventory.length >= inventoryCap() && item.rarity !== 'legendär')) {
     // Volles Inventar ist kein Verlust: Die Beute wird sofort zum
     // Verkaufspreis in Asche umgetauscht — statt sich zu verflüchtigen.
     const ash = itemSellValue(item);
@@ -319,8 +352,7 @@ const autoSellThreshold = () => {
     }
     return;
   }
-  state.inventory.push(item);
-  gearDirty = true;
+  grantItem(item);
   spawnLootPulse(rarityOf(item.rarity).color);
   if (item.rarity === 'legendär') {
     sfx.legendary();
@@ -546,6 +578,7 @@ function tooltipHtml(item, action, showValue = false) {
     stats.critDmg ? `<div class="tt-stat">${t('+{n} % Kritschaden', { n: stats.critDmg })}${rangeTag('critDmg')}</div>` : null,
     stats.lifeleech ? `<div class="tt-leech">${t('+{n} % Lifeleech', { n: stats.lifeleech })}${rangeTag('lifeleech')}</div>` : null,
     stats.lifeleechFlat ? `<div class="tt-leech">${t('+{n} Lifeleech pro Treffer', { n: formatNum(stats.lifeleechFlat) })}${rangeTag('lifeleechFlat')}</div>` : null,
+    item.locked ? `<div class="tt-locked">${t('Gesperrt — nicht verkäuflich')}</div>` : null,
     item.enhance ? `<div class="tt-enhance">${t('Verstärkt +{n}', { n: item.enhance })}</div>` : null,
     item.mastery ? `<div class="tt-mastery">${t('Meisterschaft: {m}', { m: SKILL_EFFECT_LABELS[item.mastery.stat](item.mastery.value) })}</div>` : null,
     item.mastery2 ? `<div class="tt-mastery">${t('Tiefen-Meisterschaft: {m}', { m: SKILL_EFFECT_LABELS[item.mastery2.stat](item.mastery2.value) })}</div>` : null,
@@ -559,7 +592,7 @@ function tooltipHtml(item, action, showValue = false) {
     ${rows}
     ${showValue ? `<div class="tt-stat">${t('Wert: {n} Asche', { n: formatNum(itemSellValue(item)) })}</div>` : ''}
     ${comparisonHtml(item)}
-    <div class="tt-hint">${t('Klicken zum {action}', { action: t(action) })}</div>`;
+    ${action ? `<div class="tt-hint">${t('Klicken zum {action}', { action: t(action) })}</div>` : ''}`;
 }
 
 function renderGear() {
@@ -589,15 +622,17 @@ function renderInventory() {
     const rarity = rarityOf(item.rarity);
     const cell = document.createElement('button');
     cell.className = 'inv-cell has-tooltip';
-    if (sellMode) cell.classList.add('selectable');
-    cell.draggable = !sellMode;
+    if (lockMode || (sellMode && !item.locked)) cell.classList.add('selectable');
+    if (item.locked) cell.classList.add('locked');
+    cell.draggable = !sellMode && !lockMode;
     if (selectedForSale.has(item.id)) cell.classList.add('selected');
     cell.dataset.id = item.id;
     cell.style.borderColor = rarity.color;
-    cell.setAttribute('aria-label', `${itemNameOf(item)} — ${t(rarity.label)}`);
+    cell.setAttribute('aria-label', `${itemNameOf(item)} — ${t(rarity.label)}${item.locked ? ` — ${t('Gesperrt — nicht verkäuflich')}` : ''}`);
+    const action = lockMode ? (item.locked ? 'Entsperren' : 'Sperren') : sellMode && !item.locked ? 'Auswählen' : sellMode ? null : 'Anlegen';
     cell.innerHTML = `
       <span class="slot-icon inv-icon rarity-${rarity.key}"></span>
-      <div class="tooltip">${tooltipHtml(item, sellMode ? 'Auswählen' : 'Anlegen', true)}</div>`;
+      <div class="tooltip">${tooltipHtml(item, action, true)}</div>`;
     cell.querySelector('.slot-icon').style.setProperty('--icon', `url('${iconOf(item.slot)}')`);
     el.inventoryGrid.appendChild(cell);
   }
@@ -605,14 +640,38 @@ function renderInventory() {
 
 function toggleSellMode() {
   sellMode = !sellMode;
+  lockMode = false;
+  disarmSale();
   selectedForSale.clear();
   gearDirty = true;
   hooks.render();
 }
 
-function exitSellMode() {
-  if (!sellMode) return;
+// Sperr-Modus: Klicks im Inventar sperren oder entsperren Stücke. Die Sperre
+// hängt am Stück und reist mit, wenn es an- und abgelegt wird.
+function toggleLockMode() {
+  lockMode = !lockMode;
   sellMode = false;
+  disarmSale();
+  selectedForSale.clear();
+  gearDirty = true;
+  hooks.render();
+}
+
+function toggleLock(id) {
+  const item = state.inventory.find((entry) => entry.id === id);
+  if (!item) return;
+  item.locked = !item.locked;
+  gearDirty = true;
+  hooks.save();
+  hooks.render();
+}
+
+function exitSellMode() {
+  if (!sellMode && !lockMode) return;
+  sellMode = false;
+  lockMode = false;
+  disarmSale();
   selectedForSale.clear();
   gearDirty = true;
   hooks.render();
@@ -623,9 +682,21 @@ function sellSelected() {
     toggleSellMode();
     return;
   }
+  if (!sellArmed && state.inventory.some((item) => selectedForSale.has(item.id) && item.rarity === 'legendär')) {
+    sellArmed = true;
+    sellArmTimer = setTimeout(() => {
+      sellArmed = false;
+      gearDirty = true;
+      hooks.render();
+    }, 4000);
+    gearDirty = true;
+    hooks.render();
+    return;
+  }
+  disarmSale();
   let ash = 0;
   state.inventory = state.inventory.filter((item) => {
-    if (!selectedForSale.has(item.id)) return true;
+    if (!selectedForSale.has(item.id) || item.locked) return true;
     ash += itemSellValue(item);
     return false;
   });
@@ -692,11 +763,30 @@ function buildEchoRelic(echo) {
   };
 }
 
-// Legt ein gebautes Stück direkt ins Inventar (Tiefenrelikt) und markiert
-// das Gear-Rendering dirty — der normale Drop-Pfad läuft über rollDrop.
+// Volles Inventar: Für Legendäres weicht das billigste ungesperrte Stück,
+// das selbst nicht legendär ist. Gibt es keins, läuft das Inventar über —
+// Legendäres wird nie automatisch verkauft.
+function makeRoomForLegendary() {
+  if (state.inventory.length < inventoryCap()) return;
+  let cheapest = null;
+  for (const item of state.inventory) {
+    if (item.locked || item.rarity === 'legendär') continue;
+    if (!cheapest || itemSellValue(item) < itemSellValue(cheapest)) cheapest = item;
+  }
+  if (!cheapest) return;
+  state.inventory.splice(state.inventory.indexOf(cheapest), 1);
+  selectedForSale.delete(cheapest.id);
+  const ash = itemSellValue(cheapest);
+  addAsh(ash);
+  toast(t('Platz für Legendäres: {name} verkauft — +{n} Asche.', { name: itemNameOf(cheapest), n: formatNum(ash) }));
+}
+
+// Legt ein Stück ins Inventar (Drop oder Relikt) und markiert das
+// Gear-Rendering dirty.
 function grantItem(item) {
+  if (item.rarity === 'legendär') makeRoomForLegendary();
   state.inventory.push(item);
   gearDirty = true;
 }
 
-export { rollDrop, equipItem, unequipItem, sortInventory, equipBest, sellSelected, toggleSellMode, exitSellMode, buildDepthRelic, buildEchoRelic, grantItem, itemSellValue, itemNameOf, memoryHtml, markGearDirty, bindDragAndDrop, slotAcceptsItem, equipItemToSlot };
+export { rollDrop, equipItem, unequipItem, sortInventory, equipBest, sellSelected, toggleSellMode, toggleLockMode, exitSellMode, buildDepthRelic, buildEchoRelic, grantItem, itemSellValue, itemNameOf, memoryHtml, markGearDirty, bindDragAndDrop, slotAcceptsItem, equipItemToSlot };

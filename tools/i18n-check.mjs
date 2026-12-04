@@ -120,7 +120,7 @@ for (const [value, label] of dynamic.sort(([a], [b]) => a.localeCompare(b))) {
 // Aktions-Wörter für „Klicken zum …") — das statische Muster sieht sie nicht.
 const INDIRECT = new Set([
   '% Schaden', '% Lebenskraft', '% Rüstung', '% Kritchance', '% Kritschaden', '% Lifeleech',
-  'Lifeleech pro Treffer', 'Ablegen', 'Anlegen', 'Auswählen', 'Lv', 'Normal',
+  'Lifeleech pro Treffer', 'Ablegen', 'Anlegen', 'Auswählen', 'Sperren', 'Entsperren', 'Lv', 'Normal',
 ]);
 
 const unused = [...known].filter((key) => !used.has(key) && !dynamic.some(([value]) => value === key) && !INDIRECT.has(key));

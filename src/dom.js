@@ -109,6 +109,7 @@ function cacheDom() {
   el.inventoryCount = document.getElementById('inventory-count');
   el.sellButton = document.getElementById('btn-sell');
   el.sellAllButton = document.getElementById('btn-sell-all');
+  el.lockButton = document.getElementById('btn-lock');
   el.sortInventoryButton = document.getElementById('btn-sort-inventory');
   el.equipBestButton = document.getElementById('btn-equip-best');
   el.statPointsRow = document.getElementById('stat-points-row');

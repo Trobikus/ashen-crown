@@ -307,6 +307,31 @@ assert(typeof OFF.consumeOfflineSummary() === 'string', 'killbarer Fall: Zusamme
 st.inField = false;
 st.damage = 2;
 
+// ——— Schrein heilt auch bei geschlossenem Spiel ———
+st.maxHp = 1000;
+const restMax = STATS.heroMaxHp();
+st.hp = 0.1 * restMax;
+st.lastSeen = Date.now() - 10000;
+OFF.applyOfflineProgress();
+assert(Math.abs(st.hp / restMax - 0.3) < 0.005, `Schrein: 10 s Rast heilen 20 % (${(st.hp / restMax * 100).toFixed(1)} %)`);
+st.lastSeen = Date.now() - 3600000;
+OFF.applyOfflineProgress();
+assert(st.hp === restMax, 'Schrein: lange Rast heilt voll, nie darüber');
+
+// ——— Beuteschutz: Legendäres verdrängt, Gesperrtes bleibt ———
+const loot = (id, rarity, extra = {}) => D.sanitizeItem({ id, slot: 'helm', rarity, ilvl: 10, armor: 5, ...extra });
+const cap = S.inventoryCap();
+st.inventory = Array.from({ length: cap }, (_, i) => loot(1000 + i, i === 0 || i === 1 ? 'gewoehnlich' : 'selten', { locked: i === 0 }));
+const ashBeforeRoom = st.ash;
+IT.grantItem(loot(5000, 'legendär'));
+assert(st.inventory.length === cap && st.inventory.some((i) => i.id === 5000) && !st.inventory.some((i) => i.id === 1001), 'volles Inventar: Legendäres verdrängt das billigste ungesperrte Stück');
+assert(st.inventory.some((i) => i.id === 1000) && st.ash > ashBeforeRoom, 'gesperrtes Stück bleibt, das verdrängte zahlt Asche');
+st.inventory = Array.from({ length: cap }, (_, i) => loot(2000 + i, 'legendär'));
+IT.grantItem(loot(5001, 'legendär'));
+assert(st.inventory.length === cap + 1, 'nur Legendäres im Inventar: Überlauf statt Verkauf');
+assert(loot(1, 'selten', { locked: 'ja' }).locked === false && loot(1, 'selten').locked === false, 'Sperre gehärtet: nur true gilt, Altbestand ist offen');
+st.inventory = [];
+
 // ——— Spielstand-Härtung: endliche Extremwerte werden spielbar geklemmt ———
 const SV = await import('../src/saveio.js');
 backing.set(S.SAVE_KEY, JSON.stringify({

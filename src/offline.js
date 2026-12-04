@@ -2,8 +2,8 @@
 // Kampf mit denselben Formeln wie das Live-Gefecht — Krit, Tempo, Gegner-
 // profile, erlittener Schaden und Lifeleech. Stoppt am Boss (Bosse verlangen
 // deine Anwesenheit) oder beim Tod. Rückgabe: 'time' | 'boss' | 'died'.
-import { state, settings, offlineCapMs, ashGainFactor, deathReviveShare, addAsh } from './state.js';
-import { ATTACK_INTERVAL_MS, ENEMY_RESPAWN_S, OFFLINE_MIN_GAP_MS, ELITE_EVERY_KILLS, HERO_MISS_CHANCE, ENEMY_MISS_CHANCE, ARMOR_RESISTANCE, BOSS_AFTER_KILLS, GEAR_SLOTS, growMemory, enemyXpMultiplier, zoneDef, formatNum, formatDuration } from './data.js';
+import { state, settings, offlineCapMs, ashGainFactor, deathReviveShare, hubRegenFactor, addAsh } from './state.js';
+import { ATTACK_INTERVAL_MS, ENEMY_RESPAWN_S, HUB_REGEN_PER_SECOND, OFFLINE_MIN_GAP_MS, ELITE_EVERY_KILLS, HERO_MISS_CHANCE, ENEMY_MISS_CHANCE, ARMOR_RESISTANCE, BOSS_AFTER_KILLS, GEAR_SLOTS, growMemory, enemyXpMultiplier, zoneDef, formatNum, formatDuration } from './data.js';
 import { t, lname } from './i18n.js';
 import { scaledEnemy, statBonus, heroDamage, heroMaxHp, heroArmor, heroCritChance, heroAttackSpeed, critMultiplier, heroLifeleech, heroMemoryBonus } from './stats.js';
 import { archetypeOf } from './sprites.js';
@@ -91,8 +91,20 @@ function simulateKills(seconds, heroHpService) {
   return 'time';
 }
 
+// Wer am Schrein rastete, heilt auch bei geschlossenem Spiel — im selben Takt
+// wie hubTick.
+function applyShrineRest() {
+  const seconds = offlineDurationMs(Date.now(), state.lastSeen, Infinity) / 1000;
+  const heroHp = use('heroHp');
+  const max = heroMaxHp();
+  heroHp.set(Math.min(max, heroHp.get() + max * HUB_REGEN_PER_SECOND * hubRegenFactor() * seconds));
+}
+
 function applyOfflineProgress() {
-  if (!state.inField) return;
+  if (!state.inField) {
+    applyShrineRest();
+    return;
+  }
   state.inField = false;
   offlineDiversion = null;
   offlineDiversionEcho = false;

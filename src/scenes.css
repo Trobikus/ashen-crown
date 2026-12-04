@@ -261,6 +261,15 @@
   border-style: dashed;
 }
 
+/* Gesperrte Stücke: goldene Ecke oben rechts. */
+.inv-cell.locked {
+  background: linear-gradient(225deg, #d9a03f 0 9px, #14110f 9.5px);
+}
+
+.tt-locked {
+  color: #d9a03f;
+}
+
 .inv-cell.selected {
   background: #1d1210;
   box-shadow: inset 0 0 0 1px #c14b3a;

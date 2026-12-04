@@ -1198,6 +1198,7 @@ function sanitizeItem(item) {
   item.lifeleech = Math.min(LIFELEECH_PCT_BY_RARITY[rarity.key]?.[1] ?? 0, asCount(item.lifeleech));
   item.lifeleechFlat = asCount(item.lifeleechFlat);
   item.enhance = asCount(item.enhance);
+  item.locked = item.locked === true;
   item.enhanceBonus = item.enhanceBonus && typeof item.enhanceBonus === 'object'
     ? { damage: asCount(item.enhanceBonus.damage), hp: asCount(item.enhanceBonus.hp), armor: asCount(item.enhanceBonus.armor) }
     : null;

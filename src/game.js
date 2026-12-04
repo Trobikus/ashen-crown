@@ -29,7 +29,7 @@ import { buildCraftSlots, renderCrafting, bindCraftEvents } from './crafting.js'
 
 import { INTRO_PAGES, COMBAT_INTRO_PAGES, CONTINENT_LORE, epitaphOf, continentLoreKeyOf, renderChronicle } from './lore.js';
 
-import { initItems, rollDrop, unequipItem, sortInventory, equipBest, exitSellMode, sellButtonAction, selectAllForSale, handleInventoryClick, renderGearIfDirty, buildDepthRelic, buildEchoRelic, grantItem, itemSellValue, markGearDirty, bindDragAndDrop } from './items.js';
+import { initItems, rollDrop, unequipItem, sortInventory, equipBest, exitSellMode, sellButtonAction, toggleLockMode, selectAllForSale, handleInventoryClick, renderGearIfDirty, buildDepthRelic, buildEchoRelic, grantItem, markGearDirty, bindDragAndDrop } from './items.js';
 
 import { t, lname, fmtDec, onLangChange, getLang } from './i18n.js';
 
@@ -410,16 +410,9 @@ function killEnemy() {
     let relicLine = '';
     if (state.zone >= MAIN_ZONE_COUNT && firstClear) {
       const relic = buildDepthRelic(zoneDef(state.zone).ilvl, state.zone);
-      if (state.inventory.length < inventoryCap()) {
-        grantItem(relic);
-        toast(t('Tiefenrelikt erbeutet: {name}', { name: itemNameOf(relic) }), '#c1663a');
-        relicLine = t('<br><br>Tiefenrelikt erbeutet: <strong>{name}</strong> — Legendär mit zwei Meisterschaften und gesicherter Lifeleech.', { name: itemNameOf(relic) });
-      } else {
-        const ash = itemSellValue(relic);
-        addAsh(ash);
-        toast(t('Tiefenrelikt — Inventar voll: +{n} Asche', { n: formatNum(ash) }), '#c1663a');
-        relicLine = t('<br><br>Tiefenrelikt erbeutet — das Inventar war voll: +{n} Asche.', { n: formatNum(ash) });
-      }
+      grantItem(relic);
+      toast(t('Tiefenrelikt erbeutet: {name}', { name: itemNameOf(relic) }), '#c1663a');
+      relicLine = t('<br><br>Tiefenrelikt erbeutet: <strong>{name}</strong> — Legendär mit zwei Meisterschaften und gesicherter Lifeleech.', { name: itemNameOf(relic) });
     }
     showDismissibleOverlay(
       `${epitaph}<br><br>${t('{boss} bezwungen — {gate}{zone} ist jetzt offen.{relic}', { boss: lname(def.name), gate: continentGate, zone: lname(next.name), relic: relicLine })}`,
@@ -446,8 +439,7 @@ function killEnemy() {
 
 // Der gebrochene Nachhall: +1 Kronenasche (einmal je Erweckung) und seine
 // Klinge — ein Nachhallrelikt, das die Beutezüge des alten Ichs im Gedächtnis
-// trägt. Volles Inventar ist kein Verlust: Die Klinge zahlt sich in Asche
-// aus (wie das Tiefenrelikt).
+// trägt. Volles Inventar ist kein Verlust: grantItem schafft Platz.
 function killEcho() {
   const echo = state.echo;
   pulseClass(el.enemyFigure, 'dying', 500);
@@ -458,15 +450,8 @@ function killEcho() {
   echo.defeated = true;
   state.kronenascheEarned += 1;
   const relic = buildEchoRelic(echo);
-  let relicLine;
-  if (state.inventory.length < inventoryCap()) {
-    grantItem(relic);
-    relicLine = t('Seine Klinge bleibt: <strong>{item}</strong> — mit dem Gedächtnis all ihrer Beutezüge.', { item: itemNameOf(relic) });
-  } else {
-    const ash = itemSellValue(relic);
-    addAsh(ash);
-    relicLine = t('Seine Klinge verflüchtigt sich — das Inventar war voll: +{n} Asche.', { n: formatNum(ash) });
-  }
+  grantItem(relic);
+  const relicLine = t('Seine Klinge bleibt: <strong>{item}</strong> — mit dem Gedächtnis all ihrer Beutezüge.', { item: itemNameOf(relic) });
   sfx.kill();
   sfx.legendary();
   showDismissibleOverlay(
@@ -1200,6 +1185,7 @@ function bindEvents() {
   el.equipBestButton.addEventListener('click', equipBest);
   el.sellButton.addEventListener('click', sellButtonAction);
   el.sellAllButton.addEventListener('click', selectAllForSale);
+  el.lockButton.addEventListener('click', toggleLockMode);
   el.inventoryGrid.addEventListener('click', handleInventoryClick);
   bindDragAndDrop();
   for (const button of el.statPlusButtons) {
