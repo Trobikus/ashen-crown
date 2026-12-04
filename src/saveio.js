@@ -3,7 +3,7 @@
 // dem rohen Spielstand, bevor etwas davon den echten Spielstand berührt —
 // ein böser Spielstand darf nie den Render-Loop crashen.
 import { state, SAVE_KEY, SAVE_VERSION } from './state.js';
-import { GEAR_SLOTS, RARITIES, SKILL_TREE_UNLOCK_LEVEL, MAX_ZONE, sanitizeItem, asCount, xpNeeded } from './data.js';
+import { GEAR_SLOTS, RARITIES, BOSS_AFTER_KILLS, SKILL_TREE_UNLOCK_LEVEL, MAX_ZONE, sanitizeItem, asCount, xpNeeded } from './data.js';
 import { t } from './i18n.js';
 import { MAX_SKILL_POINTS, sanitizeSkills } from './skilltree.js';
 import { sanitizeAchievements, sanitizeShopPurchases } from './achievements.js';
@@ -181,6 +181,12 @@ function prepareSave(data) {
   data.zone = Math.min(data.zone, data.cleared);
   data.crownWon = data.crownWon === true;
   data.inField = data.inField === true;
+  data.recovering = data.recovering === true;
+  // Rückkehr nach einem Rückzug: nur vollständig und im errungenen Bereich.
+  const comeback = data.comeback && typeof data.comeback === 'object' ? data.comeback : null;
+  data.comeback = comeback && [comeback.zone, comeback.zoneKills, comeback.level].every((n) => Number.isInteger(n) && n >= 0) && comeback.zone <= data.cleared
+    ? { zone: comeback.zone, zoneKills: Math.min(comeback.zoneKills, BOSS_AFTER_KILLS), level: comeback.level }
+    : null;
   // Der Name des Erweckten: Steuer- und Nullbreiten-Zeichen raus, Länge
   // geklemmt — wer leer abgibt, bleibt schlicht „Held".
   data.heroName = String(data.heroName ?? '')

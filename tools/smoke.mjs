@@ -313,10 +313,10 @@ st.damage = 2;
 let tolls = 0;
 BUS.provide('takeDeathToll', () => { tolls += 1; return 7; });
 const offlineRun = (over, hours = 8) => {
-  Object.assign(st, { kills: 0, deaths: 0, zoneKills: 0, level: 1, xp: 0, inventory: [], overflow: [], echo: null, ...over });
+  Object.assign(st, { kills: 0, deaths: 0, zoneKills: 0, level: 1, xp: 0, inventory: [], overflow: [], echo: null, comeback: null, recovering: false, ...over });
   for (const slot of D.GEAR_SLOTS) st.equipment[slot.key] = null;
-  st.hp = STATS.heroMaxHp();
-  st.inField = true;
+  st.hp = over.hp ?? STATS.heroMaxHp();
+  st.inField = !st.recovering;
   st.lastSeen = Date.now() - hours * 3600000;
   tolls = 0;
   OFF.applyOfflineProgress();
@@ -329,8 +329,30 @@ assert(story.includes('gefallen') && story.includes('zurückgezogen'), 'Zusammen
 offlineRun({ zone: 0, cleared: 0, damage: 2, maxHp: 35 });
 assert(st.zone === 0 && st.kills > 30, `frischer Held: kein Stillstand am ersten Boss (${st.kills} Siege)`);
 assert(st.hp > 0 && st.hp <= STATS.heroMaxHp(), 'Lebenskraft nach Offline-Toden im gültigen Bereich');
+offlineRun({ zone: 12, cleared: 13, damage: 40, maxHp: 400 });
+assert(st.comeback?.zone === 12 && st.comeback.level === 3, `Offline-Rückzug merkt die alte Stelle vor (${JSON.stringify(st.comeback)})`);
+offlineRun({ zone: 3, cleared: 4, damage: 1e6, maxHp: 1e6, recovering: true, hp: 250000 });
+assert(st.kills > 100 && st.recovering === false, `Schließen während der Rast zählt als im Feld (${st.kills} Siege)`);
+offlineRun({ zone: 3, cleared: 4, damage: 1e6, maxHp: 1e6, recovering: true, hp: 250000 }, 20 / 3600);
+assert(st.kills === 0 && st.recovering === true && st.hp > 250000, 'kurzes Schließen: Rast läuft weiter, kein Kampf');
+S.settings.autoDescend = false;
+offlineRun({ zone: 3, cleared: 4, damage: 1e6, maxHp: 1e6, recovering: true, hp: 250000 });
+assert(st.kills === 0, 'ohne Auto-Abstieg bleibt der Held am Schrein');
+S.settings.autoDescend = true;
 BUS.provide('takeDeathToll', () => 0);
 st.damage = 2;
+
+// ——— Rückzug und Rückkehr (retreat.js) ———
+const RT = await import('../src/retreat.js');
+Object.assign(st, { zone: 5, cleared: 5, zoneKills: 30, level: 20, comeback: null, recovering: false });
+assert(RT.retreatAfterDeath('boss', 99) && st.zone === 4 && st.zoneKills === 0, 'Boss-Wand: immer ein Gebiet zurück');
+assert(!RT.takeComeback() && st.zone === 4, 'vor der Frist bleibt der Held im Rückzugsgebiet');
+assert(RT.retreatAfterDeath('normal', 3) && st.zone === 3 && st.comeback.zone === 5, 'zweiter Rückzug behält das höhere Ziel');
+assert(!RT.retreatAfterDeath('normal', 10) && st.zone === 3, 'genug Siege: kein Rückzug');
+st.level = 22;
+assert(RT.takeComeback() && st.zone === 5 && st.zoneKills === 30 && st.comeback === null, 'zwei Stufen später wartet wieder der Boss');
+Object.assign(st, { zone: 0, cleared: 0, zoneKills: 30 });
+assert(RT.retreatAfterDeath('boss', 0) && st.zone === 0 && st.zoneKills === 0 && st.comeback === null, 'erstes Gebiet: Zählwerk von vorn');
 
 // ——— Schrein heilt auch bei geschlossenem Spiel ———
 st.maxHp = 1000;

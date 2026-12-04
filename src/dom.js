@@ -44,6 +44,7 @@ function cacheDom() {
   el.arenaParticles = document.getElementById('arena-particles');
   el.doorButton = document.getElementById('btn-door');
   el.shrineButton = document.getElementById('btn-shrine');
+  el.stayButton = document.getElementById('btn-stay');
   el.btnDescend = document.getElementById('btn-descend');
   el.hubMenu = document.getElementById('hub-menu');
   el.hubOptions = document.getElementById('hub-options');

@@ -147,6 +147,8 @@ function attemptPrestige() {
   // Die Annalen erneut: Der zweite Lauf liest dieselbe Geschichte neu.
   state.seenContinents = [];
   state.inField = false;
+  state.recovering = false;
+  state.comeback = null;
   use('heroHp').set(heroMaxHp());
   setCombatIntensity(false);
   sfx.victory();

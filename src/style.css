@@ -428,6 +428,10 @@ input[type='range'] {
   50% { opacity: 1; }
 }
 
+#btn-stay {
+  align-self: center;
+}
+
 #hub-hero-regen {
   font-style: italic;
   color: #7fae7a;

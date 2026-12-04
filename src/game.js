@@ -47,6 +47,7 @@ import { showOverlay, hideOverlay, showDismissibleOverlay, dismissOverlay, cance
 
 import { save, purgeSaves, loadSave, consumeSaveNotice, exportSave, importSave } from './saveio.js';
 
+import { COMEBACK_LEVELS, retreatAfterDeath, takeComeback } from './retreat.js';
 import { applyOfflineProgress, consumeOfflineSummary } from './offline.js';
 
 import { renderThrone, buyLegacy, attemptPrestige } from './throne.js';
@@ -72,6 +73,17 @@ let enemyAttackProgress = 0;
 let autoDoorTimer = null;
 
 let respawnTimer = null;
+
+// Siege seit dem letzten Tod — entscheidet über den Rückzug.
+let killsSinceDeath = 0;
+
+// Bedenkzeit am Schrein vor dem Auto-Abstieg: Wer aus einer anderen Ansicht
+// zurückkehrt, wird nicht sofort wieder ins Feld gezogen.
+const DESCEND_GRACE_MS = 5000;
+
+let descendGraceMs = DESCEND_GRACE_MS;
+
+let lastHubTick = null;
 
 let hasSave = false;
 
@@ -180,6 +192,10 @@ function setEnemyFigure(zoneIndex, name, enemyType) {
 
 function spawnEnemy() {
   clearTimeout(respawnTimer);
+  if (settings.autoDescend && takeComeback()) {
+    toast(t('Gestärkt zurück nach {name}.', { name: lname(zoneDef(state.zone).name) }), '#c1663a');
+    save();
+  }
   // Der Nachhall hat Vorrang vor allem anderen: Er STEHT in seiner Zone,
   // sobald die Manifestations-Schwelle erreicht ist — bis er gebrochen ist.
   if (echoManifests(state)) {
@@ -366,6 +382,7 @@ function applyLifeleech(damage) {
 }
 
 function killEnemy() {
+  killsSinceDeath += 1;
   if (enemy.type === 'echo') {
     killEcho();
     return;
@@ -538,6 +555,18 @@ function takeDeathToll() {
   return toll;
 }
 
+function retreatHint() {
+  const back = lname(zoneDef(state.zone).name);
+  const from = state.zone;
+  const moved = retreatAfterDeath(enemy?.type, killsSinceDeath);
+  killsSinceDeath = 0;
+  if (!moved) return '';
+  const to = lname(zoneDef(state.zone).name);
+  return state.zone < from
+    ? t('<br><br>Rückzug nach {to}: {n} Stufen stärker kehrt er nach {back} zurück.', { to, back, n: COMEBACK_LEVELS })
+    : t('<br><br>Er sammelt sich in {to} und stellt den Boss später erneut.', { to });
+}
+
 function die() {
   // Aufwachen mit einem Anteil statt 0 — der sofortige Rückkehr-Versuch ist
   // angeschlagen, aber nicht tot; das Warten am Schrein behält seinen Wert.
@@ -545,6 +574,7 @@ function die() {
   heroHp = Math.round(heroMaxHp() * deathReviveShare());
   paused = true;
   state.inField = false;
+  state.recovering = settings.autoDescend;
   setLowHp(false);
   setBossFight(false);
   const toll = takeDeathToll();
@@ -553,7 +583,10 @@ function die() {
   // An einer unüberwundenen Boss-Wand erklärt der Tod den Weg zurück:
   // Dieses Gebiet spawnt bis zur Befreiung nur noch den Boss — Farmen
   // läuft über die Gebiete-Reise (erneutes Betreten setzt das Zählwerk).
-  const wallHint = enemy?.type === 'boss' && state.cleared <= state.zone
+  // Mit Auto-Abstieg weicht der Held selbst zurück und sagt, wohin.
+  const wallHint = settings.autoDescend
+    ? retreatHint()
+    : enemy?.type === 'boss' && state.cleared <= state.zone
     ? t('<br><br>Wand erreicht: In diesem Gebiet wartet jetzt nur noch der Boss. Reise über die Gebiete zurück — erneutes Betreten setzt das Zählwerk zurück und stellt sichere Gegner zum Farmen. Komm stärker zurück.')
     : '';
   // Todesrückblick: Wer nicht versteht, warum er starb, kann nicht dazulernen —
@@ -611,12 +644,28 @@ function tick() {
 // 2 % des Maximums pro Sekunde (Schrein-Atem beschleunigt das), ganz ohne
 // Zutun.
 function hubTick() {
+  // Echte Zeit statt Ticks: Gedrosselte Tabs heilen genauso schnell.
+  const now = Date.now();
+  const elapsedMs = lastHubTick === null ? TICK_MS : Math.max(0, now - lastHubTick);
+  lastHubTick = now;
   if (state.inField) return;
   const max = heroMaxHp();
-  if (heroHp >= max) return;
+  const waiting = awaitsDescent();
+  // Der Abstieg wartet, bis der Schrein offen und unverdeckt zu sehen ist.
+  const atShrine = !el.hub.hidden && !el.overlay.classList.contains('show');
+  descendGraceMs = atShrine ? Math.max(0, descendGraceMs - elapsedMs) : DESCEND_GRACE_MS;
+  if (heroHp >= max && !waiting) return;
   const regen = HUB_REGEN_PER_SECOND * hubRegenFactor();
-  heroHp = Math.min(max, heroHp + max * regen * (TICK_MS / 1000));
+  heroHp = Math.min(max, heroHp + max * regen * (elapsedMs / 1000));
+  if (waiting && atShrine && heroHp >= max && descendGraceMs <= 0) {
+    descend();
+    return;
+  }
   renderHubHero();
+}
+
+function awaitsDescent() {
+  return state.recovering && settings.autoDescend && !state.inField;
 }
 
 function renderHubHero() {
@@ -628,6 +677,12 @@ function renderHubHero() {
   // Schrein-Regeneration sichtbar machen: Der Balken schimmert, während er
   // kehrt, und daneben zählt ein Timer die Sekunden bis zum vollen Leben.
   const regenerating = !state.inField && heroHp < max;
+  const waiting = awaitsDescent();
+  setHidden(el.stayButton, !waiting);
+  if (waiting) {
+    const healS = (max - heroHp) / (max * HUB_REGEN_PER_SECOND * hubRegenFactor());
+    setText(el.stayButton, t('Abstieg in {n} s — hier bleiben', { n: Math.ceil(Math.max(healS, descendGraceMs / 1000)) }));
+  }
   el.hubHeroHpBar.classList.toggle('regen', regenerating);
   if (regenerating) {
     const regen = HUB_REGEN_PER_SECOND * hubRegenFactor();
@@ -875,6 +930,7 @@ function descend() {
     // Der Abstieg nimmt die Lebenskraft mit, wie der Schrein sie hinterlässt —
     // volle Kraft nur durch Warten (hubTick) oder eine gewonnene Tür.
     state.inField = true;
+    state.recovering = false;
     save();
   }
   showScreen(el.game);
@@ -1020,8 +1076,14 @@ function bindEvents() {
     returnToHub();
   });
   el.btnDescend.addEventListener('click', descend);
+  el.stayButton.addEventListener('click', () => {
+    state.recovering = false;
+    save();
+    render();
+  });
   el.doorButton.addEventListener('click', () => {
     if (state.zone + 1 > state.cleared) return;
+    state.comeback = null; // selbst gewählt — keine Rückkehr von allein
     enterZone(state.zone + 1);
     enemy = null;
     heroAttackProgress = 0;
@@ -1177,6 +1239,7 @@ function bindEvents() {
     }
     const row = e.target.closest('.zone-row');
     if (!row || row.disabled) return;
+    state.comeback = null;
     enterZone(Number(row.dataset.zone));
     showScreen(el.hub);
     render();

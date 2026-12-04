@@ -10,6 +10,7 @@ import { scaledEnemy, statBonus, heroDamage, heroMaxHp, heroArmor, heroCritChanc
 import { archetypeOf } from './sprites.js';
 import { rollDrop } from './items.js';
 import { echoManifests } from './echo.js';
+import { scheduleComeback } from './retreat.js';
 import { save } from './saveio.js';
 import { use } from './bus.js';
 
@@ -130,11 +131,22 @@ function applyShrineRest() {
 }
 
 function applyOfflineProgress() {
+  // Wer nach einem Tod auf den Auto-Abstieg wartete, zählt als im Feld — sobald
+  // die Rast am Schrein vorbei ist.
+  let restS = 0;
   if (!state.inField) {
-    applyShrineRest();
-    return;
+    const heroHp = use('heroHp');
+    const away = offlineDurationMs(Date.now(), state.lastSeen, offlineCapMs());
+    restS = (1 - heroHp.get() / heroMaxHp()) / (HUB_REGEN_PER_SECOND * hubRegenFactor());
+    if (!state.recovering || !settings.autoDescend || !settings.offlineProgress
+      || away - restS * 1000 < OFFLINE_MIN_GAP_MS) {
+      applyShrineRest();
+      return;
+    }
+    heroHp.set(heroMaxHp());
   }
   state.inField = false;
+  state.recovering = false;
   offlineDiversion = null;
   offlineDiversionEcho = false;
   offlineRetreat = null;
@@ -156,7 +168,13 @@ function applyOfflineProgress() {
   const levelBefore = state.level;
   const killsBefore = state.kills;
   const dropsBefore = totalDropCount();
-  const { deaths, toll } = simulateKills(capped / 1000, heroHpService);
+  const zoneBefore = state.zone;
+  const zoneKillsBefore = state.zoneKills;
+  const { deaths, toll } = simulateKills(capped / 1000 - restS, heroHpService);
+  // Ausgewichen oder zurückgezogen: Die alte Stelle bleibt vorgemerkt.
+  if (settings.autoDescend && !state.comeback && state.zone < zoneBefore) {
+    scheduleComeback(zoneBefore, zoneKillsBefore, levelBefore);
+  }
   const ash = state.ash - ashBefore;
   const levels = state.level - levelBefore;
   const kills = state.kills - killsBefore;

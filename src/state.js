@@ -20,6 +20,7 @@ const DEFAULT_SETTINGS = {
   offlineSummary: true,
   displayFullscreen: false,
   autoDoor: true,
+  autoDescend: true,
   autoSell: 'aus',
   volumeMaster: 80,
   volumeSfx: 85,
@@ -56,6 +57,11 @@ const state = {
   skillPoints: 0,
   skills: ['start'],
   inField: false,
+  // Nach einem Tod: Der Held heilt am Schrein und steigt danach von allein
+  // wieder ab. comeback merkt sich, wohin er nach einem Rückzug zurückkehrt
+  // ({ zone, zoneKills, level }), siehe src/retreat.js.
+  recovering: false,
+  comeback: null,
   seenContinents: [],
   hints: {},
   // Statistik-Zähler (Fundament für die Statistik-Seite): Tode, Spielzeit

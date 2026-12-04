@@ -58,6 +58,7 @@
       </div>
       <h2 data-i18n>Der Schrein</h2>
       <p class="tagline" data-i18n>Hier beginnt und endet jeder Weg in die Asche.</p>
+      <button id="btn-stay" class="btn-small" hidden></button>
       <div id="hub-tiles">
         <button class="tile" id="tile-hero">
           <span class="tile-name" data-i18n>Held</span>
@@ -281,6 +282,10 @@
           <label class="option-row">
             <span class="option-label"><span data-i18n>Auto-Tür</span><span class="option-desc" data-i18n>Nach einem besiegten Boss geht die Tür von allein weiter — der Eintritt heilt voll</span></span>
             <span class="toggle"><input type="checkbox" data-setting="autoDoor" checked><span class="toggle-slider"></span></span>
+          </label>
+          <label class="option-row">
+            <span class="option-label"><span data-i18n>Auto-Abstieg</span><span class="option-desc" data-i18n>Nach einem Tod heilt der Held am Schrein und steigt von allein wieder ab — an einer Wand farmt er ein Gebiet tiefer und kehrt stärker zurück</span></span>
+            <span class="toggle"><input type="checkbox" data-setting="autoDescend" checked><span class="toggle-slider"></span></span>
           </label>
           <label class="option-row">
             <span class="option-label"><span data-i18n>Auto-Verkauf</span><span class="option-desc" data-i18n>Schlechtere Beute wird beim Fund sofort in Asche umgetauscht — das Inventar bleibt für Funde</span></span>
