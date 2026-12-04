@@ -9,8 +9,8 @@ name: Release
 # geteilt über .github/actions/web-gates.
 #
 # Desktop-Matrix: Windows (NSIS), macOS (.app/.dmg) und Linux (AppImage/deb)
-# bauen parallel und hängen an denselben GitHub-Release — appendReleases
-# verhindert, dass der zweite Lauf den Release überschreibt, und führt die
+# bauen parallel und hängen an denselben GitHub-Release — die
+# Action ergänzt einen vorhandenen Release, statt ihn zu überschreiben, und führt die
 # Updater-JSON (latest.json) zusammen. Ubuntu 22.04 bewusst statt latest:
 # die ältere glibc hält die AppImage auch auf älteren Distributionen lauffähig.
 on:
@@ -97,7 +97,6 @@ jobs:
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
-          appendReleases: true
 
   itch:
     name: itch.io (nach erfolgreichem Release)
