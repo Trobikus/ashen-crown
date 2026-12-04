@@ -150,6 +150,7 @@ function attemptPrestige() {
   state.inField = false;
   state.recovering = false;
   state.comeback = null;
+  state.backlogMs = 0;
   use('heroHp').set(heroMaxHp());
   setCombatIntensity(false);
   sfx.victory();

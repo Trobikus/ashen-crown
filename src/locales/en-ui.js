@@ -373,6 +373,7 @@ export const EN_UI = {
   'Du erwachst erneut — der Lauf zahlt <strong>{n} Kronenasche</strong>. Die Asche erinnert sich an alles andere.': 'You awaken anew — the run pays <strong>{n} Crown Ash</strong>. The ash remembers everything else.',
 
   // ——— Offline ———
+  'Im Hintergrund: {kills} Kämpfe, +{ash} Asche.': 'In the background: {kills} fights, +{ash} ash.',
   'Während du fort warst ({dur}): {kills} Kämpfe, +{ash} Asche{levels}{drops}': 'While you were away ({dur}): {kills} fights, +{ash} ash{levels}{drops}',
   ', +{n} {word}': ', +{n} {word}',
   'Stufen': 'levels',

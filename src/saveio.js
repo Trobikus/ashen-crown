@@ -182,6 +182,7 @@ function prepareSave(data) {
   data.crownWon = data.crownWon === true;
   data.inField = data.inField === true;
   data.recovering = data.recovering === true;
+  data.backlogMs = bounded(data.backlogMs, 0);
   // Rückkehr nach einem Rückzug: nur vollständig und im errungenen Bereich.
   const comeback = data.comeback && typeof data.comeback === 'object' ? data.comeback : null;
   data.comeback = comeback && [comeback.zone, comeback.zoneKills, comeback.level].every((n) => Number.isInteger(n) && n >= 0) && comeback.zone <= data.cleared

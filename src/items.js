@@ -16,7 +16,7 @@ import { el } from './dom.js';
 
 import { sfx } from './audio.js';
 
-import { toast } from './feedback.js';
+import { toast, quiet } from './feedback.js';
 
 import { statBonus, scaledEnemy, heroArmor, heroMemoryBonus, heroDamage, heroCritChance, critMultiplier, heroLifeleech, heroAttackSpeed, heroMaxHp } from './stats.js';
 
@@ -402,7 +402,7 @@ const autoSellThreshold = () => {
 // als Toast. Gleiche Funken-/Ring-Bausteine wie die Treffer-Effekte,
 // gekoppelt an dieselbe Option (hitFlash) und die Bewegungsreduktion.
 function spawnLootPulse(color) {
-  if (!settings.hitFlash) return;
+  if (quiet.on || !settings.hitFlash) return;
   const fighter = el.enemyFighter;
   if (!fighter) return;
   const pulse = document.createElement('span');

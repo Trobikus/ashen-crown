@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an Ashen Crown werden hier dokumentiert.
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/);
 Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Neu
+- **Fortschritt im Hintergrund**: Bremst der Browser den verborgenen Tab oder
+  schläft der Rechner, holt der Held die liegen gebliebene Kampfzeit nach der
+  Rückkehr nach — nach denselben Regeln und mit derselben Obergrenze wie offline,
+  ab 30 Sekunden. Laufende Bosskämpfe bleiben unangetastet; ein Boss, dem er
+  auswich, steht danach bereit.
+
 ## [0.23.0] — 2026-12-04
 
 ### Neu

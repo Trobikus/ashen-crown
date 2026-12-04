@@ -9,7 +9,8 @@ import { t, lname } from './i18n.js';
 import { scaledEnemy, statBonus, heroDamage, heroMaxHp, heroArmor, heroCritChance, heroAttackSpeed, critMultiplier, heroLifeleech, heroMemoryBonus } from './stats.js';
 import { archetypeOf } from './sprites.js';
 import { rollDrop } from './items.js';
-import { echoManifests } from './echo.js';
+import { echoManifests, ECHO_MANIFEST_KILLS } from './echo.js';
+import { quiet } from './feedback.js';
 import { scheduleComeback } from './retreat.js';
 import { save } from './saveio.js';
 import { use } from './bus.js';
@@ -29,6 +30,13 @@ let offlineRetreat = null;
 function offlineDurationMs(now, lastSeen, cap) {
   if (!Number.isFinite(now) || !Number.isFinite(lastSeen) || lastSeen <= 0) return 0;
   return Math.min(Math.max(0, now - lastSeen), Math.max(0, cap));
+}
+
+// Abwesenheit samt der Kampfzeit, die davor schon im Hintergrund liegen blieb.
+const awayMs = () => Math.min(offlineCapMs(), offlineDurationMs(Date.now(), state.lastSeen, offlineCapMs()) + state.backlogMs);
+
+function addBacklog(ms) {
+  state.backlogMs = Math.min(offlineCapMs(), state.backlogMs + Math.max(0, ms));
 }
 
 // Rast nach dem Tod: vom Auferstehungs-Anteil bis zur vollen Lebenskraft.
@@ -136,7 +144,7 @@ function applyOfflineProgress() {
   let restS = 0;
   if (!state.inField) {
     const heroHp = use('heroHp');
-    const away = offlineDurationMs(Date.now(), state.lastSeen, offlineCapMs());
+    const away = awayMs();
     restS = (1 - heroHp.get() / heroMaxHp()) / (HUB_REGEN_PER_SECOND * hubRegenFactor());
     if (!state.recovering || !settings.autoDescend || !settings.offlineProgress
       || away - restS * 1000 < OFFLINE_MIN_GAP_MS) {
@@ -147,15 +155,9 @@ function applyOfflineProgress() {
   }
   state.inField = false;
   state.recovering = false;
-  offlineDiversion = null;
-  offlineDiversionEcho = false;
-  offlineRetreat = null;
-  if (!settings.offlineProgress) {
-    save();
-    return;
-  }
-  const capped = offlineDurationMs(Date.now(), state.lastSeen, offlineCapMs());
-  if (capped < OFFLINE_MIN_GAP_MS) {
+  const capped = awayMs();
+  state.backlogMs = 0;
+  if (!settings.offlineProgress || capped < OFFLINE_MIN_GAP_MS) {
     save();
     return;
   }
@@ -163,6 +165,35 @@ function applyOfflineProgress() {
   // der Prozess während der Offline-Berechnung beendet wird, darf der nächste
   // Start denselben Zeitraum nicht ein zweites Mal gutschreiben.
   save();
+  const { kills, deaths, summary } = simulateAbsence(capped, restS);
+  // Abschluss immer persistieren (save() fängt blockierten Speicher selbst
+  // ab): Auch ohne Kill oder Tod muss der simulierte Fortschritt gespeichert
+  // werden.
+  if (kills > 0 || deaths > 0) offlineSummary = summary;
+  save();
+}
+
+// Gutschrift im laufenden Spiel: Lag das Spiel im Hintergrund, holt der Held die
+// liegen gebliebene Kampfzeit nach — zwischen zwei Kämpfen, nie mitten im Gefecht.
+// Rückgabe: null oder das Ergebnis für die Meldung.
+function settleBacklog() {
+  const ms = Math.min(offlineCapMs(), state.backlogMs);
+  if (ms < OFFLINE_MIN_GAP_MS) return null;
+  state.backlogMs = 0;
+  // Wie beim Laden: erst den Verbrauch sichern, dann rechnen.
+  save();
+  if (!settings.offlineProgress) return null;
+  const result = simulateAbsence(ms, 0, true);
+  save();
+  return result.kills > 0 || result.deaths > 0 ? { ...result, ms } : null;
+}
+
+// present: Der Spieler ist wieder da — wich der Held nur einem Boss oder dem
+// Nachhall aus, steht er danach wieder vor ihm.
+function simulateAbsence(ms, restS, present = false) {
+  offlineDiversion = null;
+  offlineDiversionEcho = false;
+  offlineRetreat = null;
   const heroHpService = use('heroHp');
   const ashBefore = state.ash;
   const levelBefore = state.level;
@@ -170,7 +201,18 @@ function applyOfflineProgress() {
   const dropsBefore = totalDropCount();
   const zoneBefore = state.zone;
   const zoneKillsBefore = state.zoneKills;
-  const { deaths, toll } = simulateKills(capped / 1000 - restS, heroHpService);
+  quiet.on = true;
+  let deaths;
+  let toll;
+  try {
+    ({ deaths, toll } = simulateKills(ms / 1000 - restS, heroHpService));
+  } finally {
+    quiet.on = false;
+  }
+  if (present && offlineDiversion && !offlineRetreat) {
+    state.zone = zoneBefore;
+    state.zoneKills = Math.max(zoneKillsBefore, offlineDiversionEcho ? ECHO_MANIFEST_KILLS : BOSS_AFTER_KILLS);
+  }
   // Ausgewichen oder zurückgezogen: Die alte Stelle bleibt vorgemerkt.
   if (settings.autoDescend && !state.comeback && state.zone < zoneBefore) {
     scheduleComeback(zoneBefore, zoneKillsBefore, levelBefore);
@@ -182,7 +224,7 @@ function applyOfflineProgress() {
   const levelsPart = levels > 0 ? t(', +{n} {word}', { n: levels, word: levels === 1 ? t('Stufe') : t('Stufen') }) : '';
   const dropsPart = found > 0 ? t(', {n} {word}', { n: found, word: found === 1 ? t('Beutestück gefunden') : t('Beutestücke gefunden') }) : '';
   let summary = t('Während du fort warst ({dur}): {kills} Kämpfe, +{ash} Asche{levels}{drops}', {
-    dur: formatDuration(capped),
+    dur: formatDuration(ms),
     kills,
     ash: formatNum(ash),
     levels: levelsPart,
@@ -202,11 +244,7 @@ function applyOfflineProgress() {
     summary += t(' Dabei {n}-mal gefallen und am Schrein erholt — Todeszoll: {ash} Asche.', { n: deaths, ash: formatNum(toll) });
   }
   if (offlineRetreat) summary += t(' Zuletzt zurückgezogen nach {name}.', { name: offlineRetreat });
-  // Abschluss immer persistieren (save() fängt blockierten Speicher selbst
-  // ab): Auch ohne Kill oder Tod muss der simulierte Fortschritt gespeichert
-  // werden.
-  if (kills > 0 || deaths > 0) offlineSummary = summary;
-  save();
+  return { kills, deaths, ash, summary };
 }
 
 const totalDropCount = () => Object.values(state.drops ?? {}).reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
@@ -217,4 +255,4 @@ function consumeOfflineSummary() {
   return summary;
 }
 
-export { applyOfflineProgress, consumeOfflineSummary, offlineDurationMs };
+export { applyOfflineProgress, addBacklog, settleBacklog, consumeOfflineSummary, offlineDurationMs };

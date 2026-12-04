@@ -62,6 +62,9 @@ const state = {
   // ({ zone, zoneKills, level }), siehe src/retreat.js.
   recovering: false,
   comeback: null,
+  // Kampfzeit, die im Hintergrund liegen blieb (gedrosselter Tab, Ruhezustand)
+  // und noch gutzuschreiben ist, siehe settleBacklog in src/offline.js.
+  backlogMs: 0,
   seenContinents: [],
   hints: {},
   // Statistik-Zähler (Fundament für die Statistik-Seite): Tode, Spielzeit

@@ -2,6 +2,10 @@
 // der Levelup-Schriftzug über der Heldenfigur.
 import { t } from './i18n.js';
 
+// Während Kämpfe nachgerechnet werden, schweigen Klang und Arena-Effekte —
+// sonst entlüden sich Stunden an Beute und Stufen in einem Augenblick.
+export const quiet = { on: false };
+
 export function toast(text, color = '#8a7f6d') {
   const wrap = document.getElementById('toasts');
   if (!wrap) return;
@@ -20,6 +24,7 @@ export function toast(text, color = '#8a7f6d') {
 }
 
 export function levelUpFloat(level) {
+  if (quiet.on) return;
   const game = document.getElementById('game');
   const figure = document.getElementById('hero-fighter');
   if (!game || game.hidden || !figure) return;

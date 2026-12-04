@@ -13,7 +13,7 @@ import { state, settings, inventoryCap, deathPenalty, ashGainFactor, xpGainFacto
 
 import { loadSettings, saveSettings, applySettings } from './settings.js';
 
-import { TICK_MS, ATTACK_INTERVAL_MS, STATS_SYNC_INTERVAL_MS, BOSS_AFTER_KILLS, ELITE_EVERY_KILLS, MAIN_ZONE_COUNT, LAST_ZONE_INDEX, GEAR_SLOTS, ARMOR_RESISTANCE, ENRAGE_THRESHOLD, ENRAGE_INTERVAL_MULT, CRIT_CHANCE_CAP, HUB_REGEN_PER_SECOND, ENEMY_MISS_CHANCE, HERO_MISS_CHANCE, DAMAGE_VARIANCE, SKILL_TREE_UNLOCK_LEVEL, STAT_POINTS_PER_LEVEL, enemyXpMultiplier, continentKeyOf, xpNeeded, zoneDef, formatNum, itemNameOf, growMemory, ARCHETYPE_LABELS } from './data.js';
+import { TICK_MS, ATTACK_INTERVAL_MS, STATS_SYNC_INTERVAL_MS, OFFLINE_MIN_GAP_MS, BOSS_AFTER_KILLS, ELITE_EVERY_KILLS, MAIN_ZONE_COUNT, LAST_ZONE_INDEX, GEAR_SLOTS, ARMOR_RESISTANCE, ENRAGE_THRESHOLD, ENRAGE_INTERVAL_MULT, CRIT_CHANCE_CAP, HUB_REGEN_PER_SECOND, ENEMY_MISS_CHANCE, HERO_MISS_CHANCE, DAMAGE_VARIANCE, SKILL_TREE_UNLOCK_LEVEL, STAT_POINTS_PER_LEVEL, enemyXpMultiplier, continentKeyOf, xpNeeded, zoneDef, formatNum, itemNameOf, growMemory, ARCHETYPE_LABELS } from './data.js';
 
 import { scaledEnemy, statBonus, heroDamage, heroMaxHp, heroArmor, heroCritChance, heroAttackSpeed, critMultiplier, heroLifeleech, heroMemoryBonus } from './stats.js';
 
@@ -48,7 +48,7 @@ import { showOverlay, hideOverlay, showDismissibleOverlay, dismissOverlay, isDis
 import { save, purgeSaves, loadSave, consumeSaveNotice, exportSave, importSave } from './saveio.js';
 
 import { COMEBACK_LEVELS, retreatAfterDeath, takeComeback } from './retreat.js';
-import { applyOfflineProgress, consumeOfflineSummary } from './offline.js';
+import { applyOfflineProgress, consumeOfflineSummary, addBacklog, settleBacklog } from './offline.js';
 
 import { renderThrone, buyLegacy, attemptPrestige } from './throne.js';
 
@@ -84,6 +84,14 @@ const DESCEND_GRACE_MS = 5000;
 let descendGraceMs = DESCEND_GRACE_MS;
 
 let lastHubTick = null;
+
+// Ab hier gilt ein verspäteter Tick als Drosselung statt als kurzer Ruckler.
+const THROTTLED_MS = 400;
+
+// Kürzere Hintergrundzeiten meldet ein Toast statt der Vollbild-Zusammenfassung.
+const BACKLOG_OVERLAY_MS = 5 * 60 * 1000;
+
+let lastTick = 0;
 
 // Nur die eben freigekämpfte Tür heilt — durch alte Türen geht es ohne Segen.
 let doorHeals = false;
@@ -193,8 +201,18 @@ function setEnemyFigure(zoneIndex, name, enemyType) {
   el.enemyFigure.innerHTML = spriteSvgFor(name, enemyType === 'boss');
 }
 
+function reportBacklog() {
+  if (document.hidden || el.overlay.classList.contains('show')) return;
+  const result = settleBacklog();
+  if (!result || !settings.offlineSummary) return;
+  const { ms, kills, deaths, ash, summary } = result;
+  if (deaths > 0 || ms >= BACKLOG_OVERLAY_MS) showDismissibleOverlay(summary, Math.max(4500, summary.length * 45));
+  else toast(t('Im Hintergrund: {kills} Kämpfe, +{ash} Asche.', { kills, ash: formatNum(ash) }));
+}
+
 function spawnEnemy() {
   clearTimeout(respawnTimer);
+  reportBacklog();
   if (settings.autoDescend && takeComeback()) {
     toast(t('Gestärkt zurück nach {name}.', { name: lname(zoneDef(state.zone).name) }), '#c1663a');
     save();
@@ -628,8 +646,16 @@ function updateEnrage() {
 }
 
 function tick() {
+  const now = Date.now();
+  const missed = now - lastTick - TICK_MS;
+  lastTick = now;
+  if (paused) return;
+  // Gedrosselte Tabs und der Ruhezustand lassen Ticks aus — die Zeit wird
+  // vorgemerkt. Hinter einem Overlay zählt nur, was es weit überdauert hätte.
+  const covered = el.overlay.classList.contains('show');
+  if (missed >= (covered ? OFFLINE_MIN_GAP_MS : THROTTLED_MS)) addBacklog(missed);
   // Das Overlay deckt die Arena vollständig ab — dahinter ruht der Kampf.
-  if (paused || !enemy || el.overlay.classList.contains('show')) return;
+  if (!enemy || covered) return;
   updateEnrage();
   setBossFight(enemy.type === 'boss' || enemy.type === 'echo');
   setLowHp(heroHp / heroMaxHp() <= 0.25);
@@ -659,11 +685,14 @@ function hubTick() {
   const waiting = awaitsDescent();
   // Der Abstieg wartet, bis der Schrein offen und unverdeckt zu sehen ist.
   const atShrine = !el.hub.hidden && !el.overlay.classList.contains('show');
+  const regen = HUB_REGEN_PER_SECOND * hubRegenFactor();
+  const waitMs = Math.max(descendGraceMs, (1 - heroHp / max) / regen * 1000);
   descendGraceMs = atShrine ? Math.max(0, descendGraceMs - elapsedMs) : DESCEND_GRACE_MS;
   if (heroHp >= max && !waiting) return;
-  const regen = HUB_REGEN_PER_SECOND * hubRegenFactor();
   heroHp = Math.min(max, heroHp + max * regen * (elapsedMs / 1000));
   if (waiting && atShrine && heroHp >= max && descendGraceMs <= 0) {
+    // Im Hintergrund kommt der Abstieg zu spät — der Rest war Kampfzeit.
+    if (elapsedMs - waitMs >= THROTTLED_MS) addBacklog(elapsedMs - waitMs);
     descend();
     return;
   }
@@ -937,6 +966,7 @@ function beginCombat() {
   if (tickTimer) return;
   spawnEnemy();
   paused = false;
+  lastTick = Date.now();
   tickTimer = setInterval(tick, TICK_MS);
 }
 

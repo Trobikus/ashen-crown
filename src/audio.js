@@ -2,6 +2,8 @@
 // Der Kontext entsteht erst nach einer Nutzer-Interaktion (Autoplay-Richtlinie);
 // alle Aufrufe sind no-ops, solange kein Kontext läuft.
 
+import { quiet } from './feedback.js';
+
 let ctx = null;
 
 let masterGain = null;
@@ -51,7 +53,7 @@ function applyVolumes() {
 }
 
 function tone({ type = 'sine', from = 440, to = from, dur = 0.15, gain = 0.2, delay = 0 }) {
-  if (!ctx || ctx.state !== 'running') return;
+  if (quiet.on || !ctx || ctx.state !== 'running') return;
   const t0 = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
   const env = ctx.createGain();
@@ -67,7 +69,7 @@ function tone({ type = 'sine', from = 440, to = from, dur = 0.15, gain = 0.2, de
 }
 
 function noiseBurst({ dur = 0.2, gain = 0.2, cutoff = 1000, delay = 0 }) {
-  if (!ctx || ctx.state !== 'running') return;
+  if (quiet.on || !ctx || ctx.state !== 'running') return;
   const t0 = ctx.currentTime + delay;
   const source = ctx.createBufferSource();
   source.buffer = noiseBuffer;

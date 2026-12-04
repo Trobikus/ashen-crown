@@ -335,6 +335,27 @@ offlineRun({ zone: 3, cleared: 4, damage: 1e6, maxHp: 1e6, recovering: true, hp:
 assert(st.kills > 100 && st.recovering === false, `Schließen während der Rast zählt als im Feld (${st.kills} Siege)`);
 offlineRun({ zone: 3, cleared: 4, damage: 1e6, maxHp: 1e6, recovering: true, hp: 250000 }, 20 / 3600);
 assert(st.kills === 0 && st.recovering === true && st.hp > 250000, 'kurzes Schließen: Rast läuft weiter, kein Kampf');
+// ——— Hintergrund: liegen gebliebene Kampfzeit ———
+const backlogRun = (over, ms) => {
+  Object.assign(st, { kills: 0, deaths: 0, zoneKills: 0, level: 1, xp: 0, inventory: [], overflow: [], echo: null, comeback: null, recovering: false, inField: true, backlogMs: 0, ...over });
+  st.hp = STATS.heroMaxHp();
+  OFF.addBacklog(ms);
+  return OFF.settleBacklog();
+};
+assert(backlogRun({ zone: 3, cleared: 4, damage: 1e6, maxHp: 1e6 }, 20000) === null && st.backlogMs === 20000, 'kurzer Rückstand bleibt vorgemerkt');
+let back = backlogRun({ zone: 3, cleared: 4, damage: 1e6, maxHp: 1e6 }, 3600000);
+assert(back.kills > 1000 && st.backlogMs === 0 && st.inField === true && OFF.settleBacklog() === null, `Hintergrundzeit wird genau einmal gutgeschrieben (${back.kills} Siege)`);
+back = backlogRun({ zone: 4, cleared: 4, damage: 1e6, maxHp: 1e6 }, 3600000);
+assert(st.zone === 4 && st.zoneKills === D.BOSS_AFTER_KILLS && st.cleared === 4 && st.comeback === null, `Boss wartet nach der Rückkehr (Gebiet ${st.zone + 1}, ${st.zoneKills})`);
+backlogRun({ zone: 12, cleared: 13, damage: 40, maxHp: 400 }, 3600000);
+assert(st.zone < 12 && st.comeback?.zone === 12 && st.deaths === 1, 'Hintergrund: zu hartes Gebiet führt zum Rückzug mit Rückkehr');
+OFF.addBacklog(1e12);
+assert(st.backlogMs === S.offlineCapMs(), 'Rückstand bleibt auf dem Offline-Cap begrenzt');
+offlineRun({ zone: 3, cleared: 4, damage: 1e6, maxHp: 1e6, backlogMs: 3600000 }, 0);
+assert(st.kills > 1000 && st.backlogMs === 0, 'Schließen im Hintergrund: Rückstand zählt beim nächsten Start');
+S.settings.offlineProgress = false;
+assert(backlogRun({ zone: 3, cleared: 4, damage: 1e6, maxHp: 1e6 }, 3600000) === null && st.kills === 0 && st.backlogMs === 0, 'ohne Offline-Fortschritt keine Gutschrift');
+S.settings.offlineProgress = true;
 S.settings.autoDescend = false;
 offlineRun({ zone: 3, cleared: 4, damage: 1e6, maxHp: 1e6, recovering: true, hp: 250000 });
 assert(st.kills === 0, 'ohne Auto-Abstieg bleibt der Held am Schrein');
