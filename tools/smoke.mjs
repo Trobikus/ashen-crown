@@ -172,10 +172,16 @@ const chestDepthRatio = depthChest.hp / depthEnemy.damage;
 assert(Math.abs(weaponDepthRatio / weaponAnchorRatio - 1) < 0.005, `Waffenstärke bleibt relativ zum Gegnerleben bis Tiefe 30 stabil (${(weaponAnchorRatio * 100).toFixed(3)} % → ${(weaponDepthRatio * 100).toFixed(3)} %)`);
 assert(Math.abs(chestDepthRatio / chestAnchorRatio - 1) < 0.005, `Rüstungsleben bleibt relativ zum Gegnerschaden bis Tiefe 30 stabil (${(chestAnchorRatio * 100).toFixed(1)} % → ${(chestDepthRatio * 100).toFixed(1)} %)`);
 assert(newlyUnlockedBase.tier < 4 && lateBase.tier === 4, `späte Waffenbasiswahl bevorzugt die stärkere Prägung statt blind nur die höchste Stufe (${newlyUnlockedBase.tier} → ${lateBase.tier})`);
-const anchorEnhance = C.enhanceBonusValue('waffe', { ilvl: anchorZone.ilvl }, 1, anchorZone.ilvl);
-const depthEnhance = C.enhanceBonusValue('waffe', { ilvl: depthZone.ilvl }, 1, anchorZone.ilvl);
+const anchorEnhance = D.enhanceBonusFor({ slot: 'waffe', rarity: 'selten', ilvl: anchorZone.ilvl }, 1).damage;
+const depthEnhance = D.enhanceBonusFor({ slot: 'waffe', rarity: 'selten', ilvl: depthZone.ilvl }, 1).damage;
 const enemyHpGrowth = depthEnemy.hp / anchorEnemy.hp;
 assert(Math.abs((depthEnhance / anchorEnhance) / enemyHpGrowth - 1) < 0.01, `Tiefen-Verstärkung folgt dem Itemlevel und der Gegnerkurve (${(depthEnhance / anchorEnhance).toFixed(1)}× / ${enemyHpGrowth.toFixed(1)}×)`);
+
+const legendaryKills = [0, 9, 24, 49].map((cleared) => Math.round(D.reforgePrice(3, cleared) / D.enemyDef(cleared).normal.ash));
+assert(new Set(legendaryKills).size === 1 && legendaryKills[0] >= 300, `Umschmieden kostet überall gleich viel Kampf (${legendaryKills.join('/')} Beutezüge)`);
+const oldItem = { slot: 'waffe', rarity: 'legendär', ilvl: 1000, enhance: 17, enhanceBonus: { damage: 3700, hp: 0, armor: 0 } };
+D.convertEnhance(oldItem);
+assert(oldItem.enhance > 1 && oldItem.enhance < 17 && oldItem.enhanceBonus.damage === 3700, `alte Verstärkung: Bonus bleibt, Stufe zählt neu (+${oldItem.enhance})`);
 
 // ——— Prestige: Kronenasche & Vermächtnis (prestige.js) ———
 const P = await import('../src/prestige.js');

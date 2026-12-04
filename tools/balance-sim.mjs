@@ -19,7 +19,7 @@
 //      gegen den Zielkorridor 60–75 %, Entscheidung 2026-10-16)
 //   node tools/balance-sim.mjs --verify --builds → vier erreichbare Runen-Builds vergleichen
 //   node tools/balance-sim.mjs --targets  → Zielwerte der Gesamtbalance mit
-//     klug spielendem Helden messen (100 Seeds; --seeds N, --gate als Prüfung)
+//     geübtem und gelegentlichem Spieler messen (100 Seeds; --seeds N, --gate als Prüfung)
 //
 // Determinismus: Math.random wird auf den Seeded-RNG (mulberry32) umgebogen,
 // damit auch die echten data.js-Würfe (Loot, Lifeleech-Chance) Runs mit
@@ -195,10 +195,9 @@ function makeItem(slotKey, ilvl, zoneIndex) {
 // dagegen werden ausschließlich aus erreichbaren Knoten des echten Graphen
 // gewählt; die vier Profile gewichten dieselben echten Effekte unterschiedlich.
 
-// Werkstatt-Kette: Umschmieden bleibt der planbare Weg zur besseren Waffe.
-const REFORGE_BASES = [600, 3000, 12000, 50000];
-
-function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, build = 'balanced', seed = SEED, smart = false } = {}) {
+function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, build = 'balanced', seed = SEED, policy = 'classic' } = {}) {
+  const smart = policy === 'smart';
+  const casual = policy === 'casual';
   if (!BUILD_WEIGHTS[build]) throw new Error(`Unbekanntes Build-Profil: ${build}`);
   seedRandom(seed); // jeder Run deterministisch, Runs vergleichbar
   const totalZones = world.zones.length;
@@ -420,6 +419,13 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
       hero.hp = heroMaxHp();
       // 2 Punkte pro Stufe: 1 Schaden, 1 Lebenskraft.
       if (smart) spendPoints(2 * levelsGained);
+      else if (casual) {
+        // Reihum: von allem etwas, solange Krit noch etwas bringt.
+        for (let i = 0; i < 2 * levelsGained; i += 1) {
+          const order = ['damage', 'hp', 'armor', 'crit'].filter((stat) => stat !== 'crit' || critChanceRaw() < D.CRIT_CHANCE_CAP);
+          statPts[order.sort((a, b) => statPts[a] - statPts[b])[0]] += 1;
+        }
+      }
       else {
         statPts.damage += levelsGained;
         statPts.hp += levelsGained;
@@ -488,18 +494,13 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     item.name = `${baseItem.name} ${next.suffix}`;
     Object.assign(item, D.rollItemValues(slot, next, reforgeIlvl, baseItem, D.zoneIndexForIlvl(reforgeIlvl)));
     if (next.key === 'legendär') item.mastery = D.rollMastery(slot.stat);
-    if (item.enhance > 0) item.enhanceBonus = workshopBonus(slotKey, item, item.enhance);
+    if (item.enhance > 0) item.enhanceBonus = D.enhanceBonusFor(item, item.enhance);
   };
 
-  // Werkstatt-Bonus je Slot — spiegelt applyEnhanceBonus in src/crafting.js.
-  const workshopBonus = (slotKey, item, level) => {
-    const bonus = D.enhanceBonusForItem(slotKey, item, level, craftIlvl());
-    return SLOT_DEFS[slotKey].stat === 'damage' ? { damage: bonus } : { hp: bonus, armor: Math.max(1, Math.round(bonus * 0.4)) };
-  };
-  const enhanceCostOf = (item) => Math.round(30 * 1.6 ** (item.enhance + 1) * (1 + 0.25 * craftIlvl()));
+  const enhanceCostOf = (item) => D.enhancePrice(item.enhance, cleared);
   const reforgeCostOf = (item) => {
     const index = D.RARITIES.findIndex((r) => r.key === item.rarity);
-    return index < D.RARITIES.length - 1 ? Math.round(REFORGE_BASES[index] * (1 + 0.4 * craftIlvl())) : Infinity;
+    return index < D.RARITIES.length - 1 ? D.reforgePrice(index, cleared) : Infinity;
   };
 
   // Der kluge Spieler schmiedet jedes Stück und kauft, was je Asche am meisten
@@ -522,14 +523,14 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
       for (const slotKey of SLOT_KEYS) {
         const item = hero.gear[slotKey];
         if (!item) continue;
-        consider(slotKey, 'enhance', enhanceCostOf(item), { ...item, enhanceBonus: workshopBonus(slotKey, item, item.enhance + 1) });
+        consider(slotKey, 'enhance', enhanceCostOf(item), { ...item, enhanceBonus: D.enhanceBonusFor(item, item.enhance + 1) });
         const next = D.RARITIES[D.RARITIES.findIndex((r) => r.key === item.rarity) + 1];
         if (!next) continue;
         // Erwartung statt Würfelwurf: Grundwerte wachsen mit Seltenheit und Ilvl.
         const ilvl = Math.max(D.itemIlvl(item), craftIlvl());
         const growth = (next.mult / D.rarityOf(item.rarity).mult)
           * (D.itemStatBase(SLOT_DEFS[slotKey], ilvl) / D.itemStatBase(SLOT_DEFS[slotKey], D.itemIlvl(item)));
-        consider(slotKey, 'reforge', reforgeCostOf(item), { ...item, damage: item.damage * growth, hp: item.hp * growth, armor: item.armor * growth, lifeleechFlat: item.lifeleechFlat * growth });
+        consider(slotKey, 'reforge', reforgeCostOf(item), { ...item, damage: item.damage * growth, hp: item.hp * growth, armor: item.armor * growth, lifeleechFlat: item.lifeleechFlat * growth, enhanceBonus: item.enhance > 0 ? D.enhanceBonusFor({ ...item, rarity: next.key, ilvl }, item.enhance) : null });
       }
       if (!best || best.cost > hero.ash) return;
       hero.ash -= best.cost;
@@ -537,8 +538,27 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
       else {
         const item = hero.gear[best.slotKey];
         item.enhance += 1;
-        item.enhanceBonus = workshopBonus(best.slotKey, item, item.enhance);
+        item.enhanceBonus = D.enhanceBonusFor(item, item.enhance);
         enhanceSpent += best.cost;
+      }
+    }
+  };
+
+  // Der Gelegenheitsspieler schaut nur alle 100 Siege in die Werkstatt und
+  // nimmt dort stets das Billigste.
+  const buyCasual = () => {
+    if (kills % 100) return;
+    for (let guard = 0; guard < 200; guard += 1) {
+      const best = SLOT_KEYS.filter((key) => hero.gear[key])
+        .flatMap((key) => [{ key, enhance: true, cost: enhanceCostOf(hero.gear[key]) }, { key, enhance: false, cost: reforgeCostOf(hero.gear[key]) }])
+        .sort((a, b) => a.cost - b.cost)[0];
+      if (!best || best.cost > hero.ash) return;
+      hero.ash -= best.cost;
+      if (!best.enhance) doReforge(best.key);
+      else {
+        const item = hero.gear[best.key];
+        item.enhance += 1;
+        item.enhanceBonus = D.enhanceBonusFor(item, item.enhance);
       }
     }
   };
@@ -548,18 +568,19 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
       buySmart();
       return;
     }
+    if (casual) {
+      buyCasual();
+      return;
+    }
     // Asche fließt nur in die Werkstatt — der denkende Spieler schmiedet die
     // Waffe nach oben (Verstärken und Umschmieden nach Grenznutzen).
     const weapon = hero.gear.waffe;
     if (!weapon) return;
     for (let guard = 0; guard < 200; guard += 1) {
-      const enhanceCost = Math.round(30 * 1.6 ** (weapon.enhance + 1) * (1 + 0.25 * craftIlvl()));
-      const nextEnhanceBonus = D.enhanceBonusForItem('waffe', weapon, weapon.enhance + 1, craftIlvl());
+      const enhanceCost = enhanceCostOf(weapon);
+      const nextEnhanceBonus = D.enhanceBonusFor(weapon, weapon.enhance + 1).damage;
       const currentEnhanceBonus = weapon.enhanceBonus?.damage ?? 0;
-      const weaponIndex = D.RARITIES.findIndex((r) => r.key === weapon.rarity);
-      const reforgeCost = weaponIndex < D.RARITIES.length - 1
-        ? Math.round(REFORGE_BASES[weaponIndex] * (1 + 0.4 * craftIlvl()))
-        : Infinity;
+      const reforgeCost = reforgeCostOf(weapon);
       const options = [
         { kind: 'enh', cost: enhanceCost, value: Math.max(0, nextEnhanceBonus - currentEnhanceBonus) / Math.max(1, heroDamage()) / Math.max(1, enhanceCost) },
         { kind: 'reforge', cost: reforgeCost, value: Number.isFinite(reforgeCost) ? (0.55 * craftIlvl()) / Math.max(1, reforgeCost) : 0 },
@@ -571,8 +592,7 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
       if (best.kind === 'enh') {
         // Spiegelt craftEnhance: Absoluter Bonus je Stufe, Werkstatt-Skala.
         weapon.enhance += 1;
-        const bonus = D.enhanceBonusForItem('waffe', weapon, weapon.enhance, craftIlvl());
-        weapon.enhanceBonus = { damage: bonus };
+        weapon.enhanceBonus = D.enhanceBonusFor(weapon, weapon.enhance);
         enhanceSpent += best.cost;
       } else {
         doReforge('waffe');
@@ -822,10 +842,12 @@ if (targets) {
   // Gemessen wird ein klug spielender Held mit Schadens-Runen.
   const runsCount = countArg >= 0 ? sampleCount : 100;
   const world = worldFromRealData(0);
-  const play = (options = {}) => Array.from({ length: runsCount }, (_, i) => simulate(world, { smart: true, build: buildArg >= 0 ? selectedBuild : 'damage', seed: SEED + i, ...options }));
+  const play = (options = {}) => Array.from({ length: runsCount }, (_, i) => simulate(world, { policy: 'smart', build: buildArg >= 0 ? selectedBuild : 'damage', seed: SEED + i, ...options }));
   const at = (values, p) => [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * p))];
   const first = play();
   const hours = first.map((run) => run.totals.hours);
+  const casual = play({ policy: 'casual', build: 'balanced' });
+  const casualHours = casual.map((run) => run.totals.hours);
   const ratioTo = (runs) => at(runs.map((run, i) => run.totals.hours / hours[i]), 0.5) * 100;
   const full = Object.fromEntries(Object.keys(P.LEGACY_TITLES).map((title) => [title, P.LEGACY_MAX_LEVEL]));
   const second = ratioTo(play({ kronenascheEarned: 1, legacy: { aschengeist: 1 } }));
@@ -835,10 +857,11 @@ if (targets) {
   const pointAt = (z, stat) => at(first.map((run) => run.report[z - 1].points[stat]), 0.5);
   const late = [20, 30, 40, 50];
   const critRatio = Math.max(...late.map((z) => pointAt(z, 'crit') / Math.max(pointAt(z, 'damage'), pointAt(z, 'hp'))));
-  const reforgeKills = [10, ...late].map((z) => REFORGE_BASES[3] * (1 + 0.4 * world.zones[z - 1].ilvl) / world.enemies[z - 1].normal.ash);
+  const reforgeKills = [10, ...late].map((z) => D.reforgePrice(3, z - 1) / world.enemies[z - 1].normal.ash);
   const one = (v) => v.toFixed(1);
   const rows = [
-    ['Krone, Median', `${one(at(hours, 0.5))} h`, '15–20 h', at(hours, 0.5) >= 15 && at(hours, 0.5) <= 20],
+    ['Krone, geübt', `${one(at(hours, 0.5))} h`, '12–15 h', at(hours, 0.5) >= 12 && at(hours, 0.5) <= 15],
+    ['Krone, Gelegenheitsspieler', `${one(at(casualHours, 0.5))} h (P90 ${one(at(casualHours, 0.9))} h)`, '20–25 h', at(casualHours, 0.5) >= 20 && at(casualHours, 0.5) <= 25],
     ['Pech zu Glück (P90/P10)', `${one(at(hours, 0.9) / at(hours, 0.1))}× (${one(at(hours, 0.1))}–${one(at(hours, 0.9))} h)`, '≤ 2×', at(hours, 0.9) / at(hours, 0.1) <= 2],
     ['Längstes Gebiet (P90)', `${one(stuck[worst] / 60)} h (Gebiet ${worst + 1})`, '≤ 1,5 h', stuck[worst] <= 90],
     ['Statpunkt an der Krone', `Schaden ${pointAt(50, 'damage').toFixed(2)} % · Leben ${pointAt(50, 'hp').toFixed(2)} %`, '≥ 0,25 %', Math.min(pointAt(50, 'damage'), pointAt(50, 'hp')) >= 0.25],
@@ -847,9 +870,9 @@ if (targets) {
     ['Zweiter Lauf nach der Krone', `${Math.round(second)} %`, '80–85 %', second >= 80 && second <= 85],
     ['Volles Vermächtnis', `${Math.round(last)} %`, '60–75 %', last >= 60 && last <= 75],
   ];
-  console.log(`\n=== Zielwerte · kluger Spieler · ${runsCount} Seeds ===`);
+  console.log(`\n=== Zielwerte · geübt und gelegentlich · ${runsCount} Seeds ===`);
   for (const [label, value, goal, ok] of rows) console.log(`${ok ? '✓' : '✗'} ${label.padEnd(32)} ${value.padEnd(38)} Ziel ${goal}`);
-  console.log(`  Tode Median ${at(first.map((run) => run.totals.deaths), 0.5)} · Rüstungspunkt in Gebiet 10/20/30: ${[10, 20, 30].map((z) => pointAt(z, 'armor').toFixed(2)).join(' / ')} %`);
+  console.log(`  Tode Median geübt/gelegentlich ${at(first.map((run) => run.totals.deaths), 0.5)}/${at(casual.map((run) => run.totals.deaths), 0.5)} · Rüstungspunkt in Gebiet 10/20/30: ${[10, 20, 30].map((z) => pointAt(z, 'armor').toFixed(2)).join(' / ')} %`);
   console.log(`  Stunden je 10 Gebiete (Median): ${[0, 10, 20, 30, 40].map((a) => one(at(first.map((run) => run.report.slice(a, a + 10).reduce((sum, r) => sum + r.minutes, 0) / 60), 0.5))).join(' · ')}`);
   if (gate && rows.some((row) => !row[3])) process.exitCode = 1;
 } else if (prestige) {

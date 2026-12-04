@@ -13,6 +13,13 @@ Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
   ab 30 Sekunden. Laufende Bosskämpfe bleiben unangetastet; ein Boss, dem er
   auswich, steht danach bereit.
 
+### Geändert
+- **Werkstatt neu berechnet**: Preise richten sich nach der Asche der Gegner im
+  Grenzgebiet, dieselbe Arbeit kostet also überall gleich viel Kampf.
+  Verstärken hebt das Stück um 30 % seines Grundwerts je Stufe; Ilvl und
+  Seltenheit zählen mit. Boni aus alten Spielständen bleiben erhalten, nur die
+  Stufe wird in die neue Skala umgerechnet.
+
 ## [0.23.0] — 2026-12-04
 
 ### Neu

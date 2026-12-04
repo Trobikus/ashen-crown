@@ -182,7 +182,7 @@ const item = (over = {}) => ({
 
 storage.set('ashen-crown-settings', JSON.stringify({ lang: 'en' }));
 storage.set('ashen-crown-save', JSON.stringify({
-  saveVersion: 9,
+  saveVersion: 10,
   ash: 123456, xp: 0, level: 60, maxHp: 500, hp: 0, damage: 200000000,
   kills: 7342, heroName: 'Aldric', zone: 55, cleared: 57, crownWon: true, zoneKills: 0,
   lastSeen: Date.now(), itemSeq: 5,

@@ -3,7 +3,7 @@
 // dem rohen Spielstand, bevor etwas davon den echten Spielstand berührt —
 // ein böser Spielstand darf nie den Render-Loop crashen.
 import { state, SAVE_KEY, SAVE_VERSION } from './state.js';
-import { GEAR_SLOTS, RARITIES, BOSS_AFTER_KILLS, SKILL_TREE_UNLOCK_LEVEL, MAX_ZONE, sanitizeItem, asCount, xpNeeded } from './data.js';
+import { GEAR_SLOTS, RARITIES, BOSS_AFTER_KILLS, SKILL_TREE_UNLOCK_LEVEL, MAX_ZONE, sanitizeItem, convertEnhance, asCount, xpNeeded } from './data.js';
 import { t } from './i18n.js';
 import { MAX_SKILL_POINTS, sanitizeSkills } from './skilltree.js';
 import { sanitizeAchievements, sanitizeShopPurchases } from './achievements.js';
@@ -118,6 +118,7 @@ function rotateBackups(force = false) {
 // den echten Spielstand berührt — korrupte Werte werden repariert oder
 // verworfen, ein böser Spielstand darf nie den Render-Loop crashen.
 function prepareSave(data) {
+  const savedVersion = asNumber(data.saveVersion, 1);
   migrateSave(data);
   const bounded = (value, fallback, min = 0) => Math.min(SAVE_VALUE_CEILING, Math.max(min, asNumber(value, fallback)));
   data.ash = bounded(data.ash, 0);
@@ -188,6 +189,10 @@ function prepareSave(data) {
   data.comeback = comeback && [comeback.zone, comeback.zoneKills, comeback.level].every((n) => Number.isInteger(n) && n >= 0) && comeback.zone <= data.cleared
     ? { zone: comeback.zone, zoneKills: Math.min(comeback.zoneKills, BOSS_AFTER_KILLS), level: comeback.level }
     : null;
+  // Vor v10 zählte die Verstärkung in einer anderen Skala.
+  if (savedVersion < 10) {
+    for (const item of [...Object.values(data.equipment), ...data.inventory, ...data.overflow]) convertEnhance(item);
+  }
   // Der Name des Erweckten: Steuer- und Nullbreiten-Zeichen raus, Länge
   // geklemmt — wer leer abgibt, bleibt schlicht „Held".
   data.heroName = String(data.heroName ?? '')

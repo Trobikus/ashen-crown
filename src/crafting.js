@@ -1,4 +1,4 @@
-import { GEAR_SLOTS, RARITIES, LAST_ZONE_INDEX, SKILL_EFFECT_LABELS, gearSlotOf, baseOf, rarityOf, zoneDef, rollItemValues, itemStatsText, itemIlvl, enhanceBonusForItem, rollMastery, formatNum, itemNameOf } from './data.js';
+import { GEAR_SLOTS, RARITIES, LAST_ZONE_INDEX, SKILL_EFFECT_LABELS, gearSlotOf, baseOf, rarityOf, zoneDef, rollItemValues, itemStatsText, itemIlvl, enhancePrice, reforgePrice, masteryPrice, enhanceBonusFor, rollMastery, formatNum, itemNameOf } from './data.js';
 
 import { state, craftCostFactor } from './state.js';
 
@@ -15,8 +15,6 @@ import { syncHtml } from './domfx.js';
 
 
 // Kosten und Werkstatt-Stufe bleiben am letzten Hauptspiel-Ziel verankert.
-// Die Verstärkung selbst nutzt zusätzlich das ilvl des Gegenstands und wächst
-// damit für Tiefenbeute weiter (Balance-Nachweis: tools/balance-sim.mjs).
 const craftIlvl = () => zoneDef(Math.min(state.cleared, LAST_ZONE_INDEX)).ilvl;
 
 // Umschmieden zieht das Ilvl auf die Werkstatt-Stufe — senkt es aber nie:
@@ -48,26 +46,20 @@ function buildCraftSlots() {
   }
 }
 
-function enhanceBonusValue(slotKey, item, enhanceLevel, workshopIlvl = craftIlvl()) {
-  return enhanceBonusForItem(slotKey, item, enhanceLevel, workshopIlvl);
-}
-
 function enhanceCost(item) {
-  return Math.round(30 * 1.6 ** (item.enhance + 1) * (1 + 0.25 * craftIlvl()) * craftCostFactor());
+  return Math.round(enhancePrice(item.enhance, state.cleared) * craftCostFactor());
 }
 
 function reforgeCost(item) {
-  // Pro Stufe in der Kette deutlich teurer; die Skala hängt an craftIlvl.
-  const bases = [600, 3000, 12000, 50000];
   const index = RARITIES.findIndex((rarity) => rarity.key === item.rarity);
-  return Math.round(bases[Math.max(0, index)] * (1 + 0.4 * craftIlvl()) * craftCostFactor());
+  return Math.round(reforgePrice(index, state.cleared) * craftCostFactor());
 }
 
 // Die Endgame-Asche-Senke: Die goldene Meisterschaft lässt sich neu würfeln —
 // deutlich billiger als ein Legendär-Umschmieden, aber wiederholbar teuer
 // genug, dass die Jagd nach dem Perfekt-Wurf Tiefen-Asche schluckt.
 function masteryRerollCost() {
-  return Math.round(30000 * (1 + 0.4 * craftIlvl()) * craftCostFactor());
+  return Math.round(masteryPrice(state.cleared) * craftCostFactor());
 }
 
 // Neu würfeln mit Wechsel-Garantie: Der Meisterschafts-Pool hat nur wenige
@@ -113,13 +105,13 @@ function craftRerollRelicMastery(slotKey, hooks) {
   hooks.after();
 }
 
-// Der Werkstatt-Bonus folgt Stufe und Ilvl des Stücks — nach dem Verstärken
-// wie nach dem Umschmieden.
-function applyEnhanceBonus(slotKey, item) {
-  const bonus = enhanceBonusValue(slotKey, item, item.enhance);
-  item.enhanceBonus = gearSlotOf(slotKey).stat === 'damage'
-    ? { damage: bonus }
-    : { hp: bonus, armor: Math.max(1, Math.round(bonus * 0.4)) };
+// Der Werkstatt-Bonus folgt Stufe, Seltenheit und Ilvl des Stücks — nach dem
+// Verstärken wie nach dem Umschmieden. Ein höherer Bonus aus alten
+// Spielständen geht dabei nie verloren.
+function nextEnhanceBonus(item, enhanceLevel) {
+  const bonus = enhanceBonusFor(item, enhanceLevel);
+  for (const stat of Object.keys(bonus)) bonus[stat] = Math.max(bonus[stat], item.enhanceBonus?.[stat] ?? 0);
+  return bonus;
 }
 
 function craftEnhance(slotKey, hooks) {
@@ -129,7 +121,7 @@ function craftEnhance(slotKey, hooks) {
   if (state.ash < cost) return;
   state.ash -= cost;
   item.enhance += 1;
-  applyEnhanceBonus(slotKey, item);
+  item.enhanceBonus = nextEnhanceBonus(item, item.enhance);
   hooks.after();
 }
 
@@ -153,7 +145,7 @@ function craftReforge(slotKey, hooks) {
   item.name = `${baseItem.name} ${next.suffix}`;
   Object.assign(item, rollItemValues(slot, next, reforgeIlvl, baseItem));
   if (next.key === 'legendär') item.mastery = rollMastery(slot.stat);
-  if (item.enhance > 0) applyEnhanceBonus(slotKey, item);
+  if (item.enhance > 0) item.enhanceBonus = nextEnhanceBonus(item, item.enhance);
   hooks.after();
 }
 
@@ -181,11 +173,11 @@ function renderCraftDetail() {
   const rarity = rarityOf(item.rarity);
   const slot = gearSlotOf(selectedCraftSlot);
   const eCost = enhanceCost(item);
-  const curBonus = item.enhanceBonus?.[slot.stat] ?? 0;
-  const nextBonus = enhanceBonusValue(selectedCraftSlot, item, item.enhance + 1);
+  const nextBonus = nextEnhanceBonus(item, item.enhance + 1);
+  const gain = (stat) => formatNum(nextBonus[stat] - (item.enhanceBonus?.[stat] ?? 0));
   const enhancePreview = slot.stat === 'damage'
-    ? t('+{n} Schaden', { n: formatNum(nextBonus - curBonus) })
-    : `${t('+{n} Lebenskraft', { n: formatNum(nextBonus - curBonus) })} · ${t('+{n} Rüstung', { n: formatNum(Math.max(1, Math.round((nextBonus - curBonus) * 0.4))) })}`;
+    ? t('+{n} Schaden', { n: gain('damage') })
+    : `${t('+{n} Lebenskraft', { n: gain('hp') })} · ${t('+{n} Rüstung', { n: gain('armor') })}`;
   const nextRarity = RARITIES[RARITIES.findIndex((rarity) => rarity.key === item.rarity) + 1] ?? null;
   const rCost = nextRarity ? reforgeCost(item) : 0;
   const masteryHint = nextRarity?.key === 'legendär' ? t('Rollt eine Meisterschaft') : nextRarity ? t('Werte werden neu gewürfelt') : '';
@@ -278,4 +270,4 @@ export function bindCraftEvents(hooks) {
 
 
 
-export { buildCraftSlots, renderCrafting, enhanceBonusValue };
+export { buildCraftSlots, renderCrafting };

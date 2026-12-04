@@ -412,13 +412,40 @@ function itemStatBase(slot, ilvl, zoneIndex = zoneIndexForIlvl(ilvl)) {
   return Math.min(VALUE_CEILING, base * correction);
 }
 
-function enhanceBonusForItem(slotKey, item, enhanceLevel, workshopIlvl) {
-  const slot = gearSlotOf(slotKey);
-  const level = Math.max(itemIlvl(item), workshopIlvl);
-  const rawBase = slot.stat === 'damage' ? 1 + 0.4 * level : 4 + 1.1 * level;
-  const growthCorrection = itemStatBase(slot, level) / rawBase;
-  const scale = slot.stat === 'damage' ? 1 + 0.5 * level : 4 + 2.5 * level;
-  return Math.max(1, Math.round(scale * growthCorrection * (1 + 0.4 * (enhanceLevel - 1))));
+// Werkstatt: Preise zählen in Beutezügen — der Asche eines normalen Gegners im
+// Grenzgebiet. So kostet dieselbe Arbeit in jedem Gebiet gleich viel Kampf
+// (Balance-Nachweis: tools/balance-sim.mjs --targets).
+const WORKSHOP = {
+  reforgeKills: [10, 35, 115, 360],
+  masteryKills: 220,
+  enhanceKills: 3,
+  enhanceGrowth: 1.6,
+  // Anteil am Grundwert des Stücks je Verstärkungsstufe.
+  enhanceShare: 0.3,
+};
+
+// Ab der Krone bleiben die Preise stehen: Tiefen-Asche kauft dort Vorsprung.
+const workshopPrice = (kills, cleared) => Math.max(1, Math.round(kills * enemyDef(Math.min(cleared, LAST_ZONE_INDEX)).normal.ash));
+const enhancePrice = (enhance, cleared) => workshopPrice(WORKSHOP.enhanceKills * WORKSHOP.enhanceGrowth ** enhance, cleared);
+const reforgePrice = (rarityIndex, cleared) => workshopPrice(WORKSHOP.reforgeKills[Math.max(0, rarityIndex)] ?? Infinity, cleared);
+const masteryPrice = (cleared) => workshopPrice(WORKSHOP.masteryKills, cleared);
+
+// Verstärken hebt das Stück selbst: Ilvl und Seltenheit bestimmen den Bonus —
+// eine bessere Grundlage macht auch jede Stufe wertvoller.
+function enhanceBonusFor(item, enhanceLevel) {
+  const slot = gearSlotOf(item.slot);
+  const base = itemStatBase(slot, itemIlvl(item)) * rarityOf(item.rarity).mult;
+  const bonus = Math.min(VALUE_CEILING, Math.max(1, Math.round(base * WORKSHOP.enhanceShare * enhanceLevel)));
+  return slot.stat === 'damage' ? { damage: bonus } : { hp: bonus, armor: Math.max(1, Math.round(bonus * 0.4)) };
+}
+
+// Altbestand (Spielstände bis v9): Der Bonus bleibt, wie er war — nur die
+// Stufe zählt in der neuen Skala, damit der nächste Schlag bezahlbar ist.
+function convertEnhance(item) {
+  if (!item?.enhance || !item.enhanceBonus) return;
+  const stat = gearSlotOf(item.slot).stat;
+  const step = enhanceBonusFor(item, 1)[stat];
+  item.enhance = Math.max(1, Math.min(item.enhance, Math.round(item.enhanceBonus[stat] / step)));
 }
 
 // Je Slot fünf Basen in Stufenordnung (Tier 1–5, siehe BASE_TIERS) — der
@@ -1382,7 +1409,7 @@ export {
 
   SKILL_NODES, SKILL_EDGES, SKILL_NODES_BY_ID, skillSigned, SKILL_EFFECT_LABELS, MASTERY_POOL,
 
-  rollMastery, xpNeeded, rarityOf, gearSlotOf, pickBase, baseOf, zoneDef, enemyDef, zoneIndexForIlvl, itemStatBase, enhanceBonusForItem, rollRarity, rollItemValues,
+  rollMastery, xpNeeded, rarityOf, gearSlotOf, pickBase, baseOf, zoneDef, enemyDef, zoneIndexForIlvl, itemStatBase, enhancePrice, reforgePrice, masteryPrice, enhanceBonusFor, convertEnhance, rollRarity, rollItemValues,
 
   itemStats, itemScore, itemStatsText, itemIlvl, itemStatRanges, rollRangesVisible, setRollRanges, normalizeItem, sanitizeItem, asCount, itemNameOf,
 

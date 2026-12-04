@@ -6,7 +6,7 @@ const SAVE_KEY = 'ashen-crown-save';
 
 const SETTINGS_KEY = 'ashen-crown-settings';
 
-const SAVE_VERSION = 9;
+const SAVE_VERSION = 10;
 
 const ASH_CEILING = 1e15;
 
