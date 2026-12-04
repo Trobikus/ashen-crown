@@ -4,10 +4,23 @@
 import { readStorage, writeStorage } from './storage.js';
 
 export const PATCH_NOTES = {
-  version: '0.22.3',
+  version: '0.23.0',
   date: '04.12.2026',
-  headline: 'Feinschliff — Kampf, Meldungen und Spielstände',
+  headline: 'Der Held kehrt zurück — Auto-Abstieg und sichere Beute',
   sections: [
+    {
+      heading: '0.23.0 — Auto-Abstieg und sichere Beute',
+      items: [
+        'Neu: Auto-Abstieg. Nach einem Tod heilt dein Held am Schrein und steigt von allein wieder ab. Ist ein Gebiet zu hart, farmt er eins tiefer und kehrt zwei Stufen stärker zurück. „Hier bleiben“ bricht den Abstieg ab, in den Optionen lässt er sich abschalten.',
+        'Neu: Auch offline ist ein Tod nicht mehr das Ende — der Held rastet und kämpft weiter. Todeszoll und Tod zählen je Abwesenheit nur einmal. Wer am Schrein steht, heilt jetzt auch bei geschlossenem Spiel.',
+        'Neu: Stücke lassen sich sperren und sind dann unverkäuflich. „Alles auswählen“ lässt Legendäres aus, und vor dem Verkauf von Legendärem fragt das Spiel nach.',
+        'Neu: Passt Legendäres nicht mehr ins Inventar, landet es im Überlauf mit 10 Plätzen. Er will zuerst geleert werden: Bis dahin ruht das normale Inventar. Ist auch der Überlauf voll, wird sein billigstes ungesperrtes Stück verkauft.',
+        'Neu: Den Helden kannst du in den Optionen umbenennen. Der Schrein zeigt freie Punkte und abholbare Errungenschaften.',
+        'Geändert: „Bestes anlegen“ wählt nach echter Kampfkraft. Die Bosstür heilt nur noch direkt nach dem ersten Sieg über den Boss.',
+        'Fix: „Bestes anlegen“ verdoppelt keine Stücke mehr. Statpunkte lassen sich nicht mehr über 75 % Kritchance hinaus ausgeben, und das Umschmieden berechnet den Verstärkungsbonus richtig neu.',
+        'Fix: Das Trefferblitzen sitzt auf der richtigen Figur, Klicks gehen beim Aktualisieren von Listen nicht mehr verloren, und Tooltips bleiben im Fenster. Schmale Fenster und blasse Texte sind überarbeitet.',
+      ],
+    },
     {
       heading: '0.22.3 — Fehlerbehebungen',
       items: [

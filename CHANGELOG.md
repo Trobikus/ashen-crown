@@ -4,6 +4,44 @@ Alle nennenswerten Änderungen an Ashen Crown werden hier dokumentiert.
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/);
 Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.23.0] — 2026-12-04
+
+### Neu
+- **Auto-Abstieg**: Nach einem Tod heilt der Held am Schrein und steigt von
+  allein wieder ab. An einer Wand farmt er ein Gebiet tiefer und kehrt zwei
+  Stufen stärker zurück. Der Countdown lässt sich abbrechen, die Funktion in den
+  Optionen abschalten.
+- **Offline geht es nach einem Tod weiter**: Der Held rastet, weicht bei Bedarf
+  ein Gebiet zurück und kämpft weiter. Todeszoll und Tod zählen je Abwesenheit
+  nur einmal; die Zusammenfassung nennt Tode und Rückzüge.
+- Der Schrein heilt auch, während das Spiel geschlossen ist.
+- Stücke lassen sich sperren und sind dann unverkäuflich.
+- **Überlauf** mit 10 Plätzen für Legendäres, das nicht mehr ins Inventar passt.
+  Solange dort etwas liegt, ruht das normale Inventar. Ist auch der Überlauf
+  voll, wird sein billigstes ungesperrtes Stück verkauft.
+- Der Held lässt sich in den Optionen umbenennen.
+- Der Schrein zeigt freie Punkte und abholbare Errungenschaften an.
+
+### Geändert
+- „Bestes anlegen“ wählt nach der tatsächlichen Kampfkraft.
+- „Alles auswählen“ lässt Legendäres aus; sein Verkauf fragt nach.
+- Die Tiefen-Meisterschaft für Ruhm neu zu schmieden fragt vorher nach.
+- Die Bosstür heilt nur noch direkt nach dem ersten Sieg über den Boss.
+- Unbesiegte Kreaturen erscheinen im Bestiarium nur als „???“.
+- Schmale und mittlere Fenster, Kontraste, gesperrte Knöpfe und Titel
+  überarbeitet.
+
+### Behoben
+- „Bestes anlegen“ verdoppelte nicht gewählte Stücke im Inventar.
+- Das Trefferblitzen erschien auf der falschen Figur, der Nachzieh-Effekt des
+  Lebensbalkens lief verkehrt herum.
+- Gegner verloren bei jedem Angriff etwas Zeit.
+- Statpunkte ließen sich über die Grenze von 75 % Kritchance hinaus ausgeben.
+- Beim Umschmieden wird der Verstärkungsbonus richtig neu berechnet.
+- Klicks gingen beim Aktualisieren von Listen verloren.
+- Tooltips ragten aus dem Fenster.
+- Große Zahlen wechseln beim Runden richtig die Einheit (1M statt 1000k).
+
 ## [0.22.3] — 2026-12-04
 
 ### Behoben

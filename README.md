@@ -78,7 +78,12 @@ the ash remembers — every realm that tried to escape it before you.
 - **The shrine breathes — and keeps count** — In the field your hero never heals
   on his own; resting at the shrine does (2 % per second), and whoever departs
   takes their health along as it is. If you die, you wake with a quarter of your
-  health — and the ash keeps 15 % of your stock as toll.
+  health — and the ash keeps 15 % of your stock as toll. The shrine keeps healing
+  while the game is closed.
+- **Back into the ash** — After a death your hero heals up at the shrine and
+  **descends again by himself**. At a wall he farms one area lower and returns
+  two levels stronger. The countdown can be cancelled, the whole thing switched
+  off in the options.
 - **Experience only from the worthy** — Enemies below your level contribute less,
   none at all 20 levels down. And some bosses are genuine **walls**: then it's
   back to farm ash and loot, forge better gear — and show them again. Your hero
@@ -116,6 +121,9 @@ a respec reopens them.
   moves on by itself), **auto-sell** (loot below a chosen rarity turns into ash
   on pickup), plus sorting and "equip best". Legendary pieces carry a golden
   **mastery** — percentage bonuses that exist nowhere else on gear.
+- **Loot stays safe** — Pieces can be **locked** against selling. Legendaries that
+  no longer fit go to an **overflow** of 10 slots, which has to be cleared before
+  the normal inventory can be used again.
 
 ### 🏺 The workshop
 
@@ -197,8 +205,9 @@ read the continent annals once more; the ash remembers everything else.
   toasts can be toggled separately.
 - **Offline progress** — Whoever stops in the field fights on for up to **8
   hours** without you (up to 20 with Tiefenkunde). At a boss wall the simulated
-  hero detours to your best conquered area and keeps farming — and reports on
-  your return what it slew, found and learned.
+  hero detours to your best conquered area and keeps farming; after a death he
+  rests at the shrine, retreats if he has to and fights on — the toll is due only
+  once per absence. On your return he reports what he slew, found and learned.
 - **A save with a safety net** — Versioned, three rotating backups, JSON
   export/import, migrations for old heroes. Corrupt items are repaired on load —
   or the game falls back to a backup.
