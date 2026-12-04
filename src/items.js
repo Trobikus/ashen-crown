@@ -4,7 +4,7 @@ import helmIcon from './assets/icons/helm.svg';
 import hoseIcon from './assets/icons/hose.svg';
 import schuheIcon from './assets/icons/schuhe.svg';
 import handIcon from './assets/icons/hand.svg';
-import { GEAR_SLOTS, RARITIES, OVERFLOW_CAP, DROP_CHANCES, LIFELEECH_PCT_BY_RARITY, BASE_CRIT_CHANCE, CRIT_CHANCE_CAP, zoneDef, gearSlotOf, rarityOf, rollRarity, pickBase, baseOf, rollItemValues, itemStats, itemStatRanges, itemIlvl, itemScore, rollMastery, memoryTier, ARCHETYPE_LABELS, rollRangesVisible, setRollRanges, SKILL_EFFECT_LABELS, formatNum, pairedSlotsOf, itemNameOf } from './data.js';
+import { GEAR_SLOTS, RARITIES, OVERFLOW_CAP, DROP_CHANCES, LIFELEECH_PCT_BY_RARITY, BASE_CRIT_CHANCE, CRIT_CHANCE_CAP, ARMOR_RESISTANCE, ATTACK_INTERVAL_MS, zoneDef, gearSlotOf, rarityOf, rollRarity, pickBase, baseOf, rollItemValues, itemStats, itemStatRanges, itemIlvl, itemScore, rollMastery, memoryTier, ARCHETYPE_LABELS, rollRangesVisible, setRollRanges, SKILL_EFFECT_LABELS, formatNum, pairedSlotsOf, itemNameOf } from './data.js';
 
 import { state, settings, inventoryCap, addAsh } from './state.js';
 
@@ -18,7 +18,7 @@ import { sfx } from './audio.js';
 
 import { toast } from './feedback.js';
 
-import { statBonus } from './stats.js';
+import { statBonus, scaledEnemy, heroArmor, heroMemoryBonus, heroDamage, heroCritChance, critMultiplier, heroLifeleech, heroAttackSpeed, heroMaxHp } from './stats.js';
 
 function critChanceHeadroom(excludedSlots = []) {
   const excluded = new Set(excludedSlots);
@@ -486,6 +486,44 @@ function sortInventory() {
   hooks.render();
 }
 
+// Kampfkraft der angelegten Ausrüstung: erwarteter Schaden pro Sekunde mal
+// Haltbarkeit gegen die Kreaturen des aktuellen Gebiets; Asche- und
+// Erfahrungsboni wiegen halb. Das Gedächtnis zählt
+// im Schnitt über alle Familien mit.
+function loadoutPower() {
+  const foe = scaledEnemy('normal');
+  const armor = heroArmor();
+  const taken = foe.damage * (1 - Math.min(0.5, armor / (armor + ARMOR_RESISTANCE * foe.damage)));
+  const families = Object.keys(ARCHETYPE_LABELS);
+  const memory = families.reduce((sum, family) => sum + heroMemoryBonus(family), 0) / families.length;
+  const hit = heroDamage() * (1 + memory / 100) * (1 + (heroCritChance() / 100) * (critMultiplier() - 1));
+  const leech = heroLifeleech();
+  // Lifeleech streckt die Lebenskraft, höchstens auf das Doppelte.
+  const healed = ((leech.flat + hit * leech.pct / 100) * heroAttackSpeed()) / (taken * ATTACK_INTERVAL_MS / foe.attackIntervalMs);
+  return hit * heroAttackSpeed() * (heroMaxHp() / taken) * (1 + Math.min(1, healed))
+    * (1 + (statBonus('ash') + statBonus('xp')) / 200);
+}
+
+// Die stärkste Besetzung einer Slot-Gruppe (ein Slot oder ein Handschuh-Paar).
+// Das Getragene steht vorn im Vorrat und bleibt bei Gleichstand.
+function strongestFor(slots, pool) {
+  const before = slots.map((key) => state.equipment[key]);
+  let best = null;
+  let bestPower = 0;
+  const trial = (items) => {
+    slots.forEach((key, i) => { state.equipment[key] = items[i] ?? null; });
+    const power = loadoutPower();
+    if (!best || power > bestPower * (1 + 1e-9)) {
+      best = items;
+      bestPower = power;
+    }
+  };
+  if (slots.length === 1 || pool.length === 1) for (const item of pool) trial([item]);
+  else pool.forEach((a, i) => pool.slice(i + 1).forEach((b) => trial([a, b])));
+  slots.forEach((key, i) => { state.equipment[key] = before[i]; });
+  return best;
+}
+
 function equipBest() {
   let changed = false;
   // Gruppen: normale Slots einzeln, symmetrische Paare als eine — ein Paar
@@ -506,10 +544,8 @@ function equipBest() {
     // Bei Punkte-Gleichstand bleibt das Getragene im Slot — kein geister-
     // hafter Tausch gleichwertiger Stücke.
     const wornIds = new Set(worn.map((item) => item.id));
-    const headroom = critChanceHeadroom(slots);
-    const pool = [...candidates, ...worn].sort((a, b) =>
-      itemScore(b, headroom) - itemScore(a, headroom) || (wornIds.has(b.id) - wornIds.has(a.id)));
-    const best = pool.slice(0, slots.length);
+    const pool = [...worn, ...candidates];
+    const best = strongestFor(slots, pool);
     const same = best.length === worn.length && best.every((item) => wornIds.has(item.id));
     if (same) continue;
     const keepIds = new Set(best.map((item) => item.id));
@@ -517,8 +553,9 @@ function equipBest() {
       if (keepIds.has(item.id)) state.inventory.splice(state.inventory.indexOf(item), 1);
     }
     slots.forEach((key, i) => { state.equipment[key] = best[i] ?? null; });
-    // Verdrängte Getragene und nicht gewählte Kandidaten zurück ins Inventar.
-    for (const item of pool.slice(slots.length)) state.inventory.push(item);
+    // Nur Verdrängtes wandert zurück: Nicht gewählte Kandidaten liegen noch
+    // im Inventar und kämen sonst doppelt hinein.
+    for (const item of worn) if (!keepIds.has(item.id)) state.inventory.push(item);
     changed = true;
   }
   if (!changed) return;

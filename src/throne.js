@@ -10,7 +10,7 @@ import { heroMaxHp, heroAttackSpeed } from './stats.js';
 import { LEGACY_TITLES, kronenascheAvailable, kronenascheEarnedOf, kronenascheReward, legacyLevel } from './prestige.js';
 import { buildEchoSnapshot } from './echo.js';
 import { el } from './dom.js';
-import { pulseClass } from './domfx.js';
+import { pulseClass, syncRows, syncHtml } from './domfx.js';
 import { sfx, setCombatIntensity } from './audio.js';
 import { toast } from './feedback.js';
 import { resetGearForPrestige } from './items.js';
@@ -25,10 +25,10 @@ function renderThrone() {
     b: formatNum(kronenascheEarnedOf(state)),
     c: `${formatNum(state.prestigeRuns)} ${state.prestigeRuns === 1 ? t('Lauf') : t('Läufe')}`,
   });
-  el.legacyShop.replaceChildren();
+  const rows = [];
   const head = document.createElement('h3');
   head.textContent = t('Das Vermächtnis');
-  el.legacyShop.appendChild(head);
+  rows.push(head);
   const available = kronenascheAvailable(state);
   for (const [title, def] of Object.entries(LEGACY_TITLES)) {
     const level = legacyLevel(state, title);
@@ -57,19 +57,20 @@ function renderThrone() {
       buy.disabled = available < cost;
     }
     row.append(who, text, buy);
-    el.legacyShop.appendChild(row);
+    rows.push(row);
   }
+  syncRows(el.legacyShop, rows);
   const ready = state.cleared >= MAIN_ZONE_COUNT;
   const reward = kronenascheReward(state.cleared);
   // Vorschau als Zwei-Spalten: Was verfällt, was bleibt — der größte Moment
   // des Spiels verdient eine klare Abbildung statt Fließtext.
-  el.prestigePreview.innerHTML = ready
+  syncHtml(el.prestigePreview, ready
     ? `<div class="prestige-reward">${t('Der Lauf zahlt <strong>{n} Kronenasche</strong>.', { n: reward })}</div>
       <div class="prestige-columns">
         <div class="prestige-col"><h4>${t('Verfällt')}</h4><ul><li>${t('Zone & Gebiete')}</li><li>${t('Held — Stufe, EP, Punkte')}</li><li>${t('Asche')}</li><li>${t('Ausrüstung & Inventar')}</li><li>${t('Runen & Pfad-Bindung')}</li></ul></div>
         <div class="prestige-col prestige-col-kept"><h4>${t('Bleibt')}</h4><ul><li>${t('Ruhm — Errungenschaften & Laden')}</li><li>${t('Kronenasche & Vermächtnis')}</li><li>${t('Bestiarium')}</li><li>${t('Chronik & Statistik')}</li></ul></div>
       </div>`
-    : t('Der Thron verlangt die Krone dieses Laufs — hebe sie zuerst erneut.');
+    : t('Der Thron verlangt die Krone dieses Laufs — hebe sie zuerst erneut.'));
   el.prestigeButton.disabled = !ready;
   el.prestigeButton.classList.toggle('armed', prestigeArmed);
   el.prestigeButton.textContent = prestigeArmed

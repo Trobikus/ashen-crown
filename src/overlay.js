@@ -73,6 +73,8 @@ function showDismissibleOverlay(text, duration, html = false, onDone = null) {
   scheduleScene(finishDismissible, duration);
 }
 
+const isDismissible = () => overlayDismissible;
+
 function dismissOverlay() {
   if (!overlayDismissible) return;
   // Klick aufs Boss-Gate heißt bei aktiver Auto-Tür: sofort weiter — nicht
@@ -83,4 +85,4 @@ function dismissOverlay() {
   finishDismissible();
 }
 
-export { showOverlay, hideOverlay, showDismissibleOverlay, dismissOverlay, cancelScene, clearSceneTimer, scheduleScene };
+export { showOverlay, hideOverlay, showDismissibleOverlay, dismissOverlay, isDismissible, cancelScene, clearSceneTimer, scheduleScene };

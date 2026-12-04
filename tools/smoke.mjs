@@ -409,5 +409,23 @@ const maxTierArmor = maxTierArmorSlot.bases.find((base) => base.tier === 5);
 const lateRelicRoll = D.rollItemValues(maxTierArmorSlot, D.rarityOf('legendär'), D.zoneDef(D.MAX_ZONE).ilvl, maxTierArmor);
 assert(Object.values(lateRelicRoll).every((value) => Number.isFinite(value) && value <= 1e15 && Number.isSafeInteger(Math.round(value))), 'Zone 9999: Legendärwerte überschreiten weder Zahlen- noch Save-Grenze');
 
+// ——— Anzeige und „Bestes anlegen" ———
+assert(D.formatNum(999999) === '1M' && D.formatNum(999499) === '999k', `Einheitenwechsel beim Runden (${D.formatNum(999999)})`);
+const gear = (id, slot, values) => ({ id, slot, base: D.gearSlotOf(slot).bases[0].name, name: 'x', rarity: 'selten', ilvl: 10, enhance: 0, mastery: null, damage: 0, hp: 0, armor: 0, critChance: 0, critDmg: 0, damagePct: 0, hpPct: 0, armorPct: 0, lifeleech: 0, lifeleechFlat: 0, ...values });
+Object.assign(st, { level: 20, damage: 10, maxHp: 200, armorBase: 0, critBonus: 0, skills: ['start'], zone: 5, cleared: 6, overflow: [] });
+for (const key of Object.keys(st.equipment)) st.equipment[key] = null;
+globalThis.window.addEventListener ??= () => {};
+IT.initItems({ clampHp() {}, save() {}, render() {} });
+st.equipment.waffe = gear(1, 'waffe', { damage: 100 });
+st.equipment['hand-links'] = gear(2, 'hand-links', { hp: 50 });
+st.inventory = [gear(3, 'waffe', { damage: 96, damagePct: 40 }), gear(4, 'hand-rechts', { hp: 400 }), gear(5, 'hand-links', { hp: 300 }), gear(6, 'brust', { hp: 80 }), gear(8, 'waffe', { damage: 5 })];
+IT.equipBest();
+const wornIds = Object.values(st.equipment).filter(Boolean).map((item) => item.id).sort().join();
+assert(wornIds === '3,4,5,6', `„Bestes anlegen" wählt nach Kampfkraft (${wornIds})`);
+assert(st.inventory.map((item) => item.id).sort().join() === '1,2,8', 'Abgelegtes und Übriges liegt genau einmal im Inventar');
+st.inventory.push({ ...st.equipment.waffe, id: 7 });
+IT.equipBest();
+assert(st.equipment.waffe.id === 3, 'Gleichstand: das Getragene bleibt');
+
 console.log(failed ? `\n${failed} Check(s) fehlgeschlagen.` : '\nAlle Smoke-Checks bestanden.');
 process.exit(failed ? 1 : 0);

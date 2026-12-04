@@ -1,3 +1,8 @@
+/* Dunkle Bildlaufleisten, Regler und Auswahlfelder. */
+html {
+  color-scheme: dark;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -10,6 +15,9 @@ body {
   color: #c9c2b8;
   font-family: Georgia, 'Times New Roman', serif;
   display: grid;
+  /* Nie breiter als das Fenster: Ohne Deckel zieht der breiteste Inhalt die
+     Spalte auf und die Szene läuft rechts hinaus. */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
 }
 
@@ -62,7 +70,7 @@ h1 {
 
 .tagline {
   font-style: italic;
-  color: #5f584e;
+  color: #857c6d;
 }
 
 nav {
@@ -97,6 +105,14 @@ button:active {
   transform: translateY(1px);
 }
 
+button:disabled {
+  border-color: #262219;
+  color: #6b6255;
+  cursor: not-allowed;
+  background: transparent;
+  box-shadow: none;
+}
+
 button:focus-visible {
   outline: 1px solid #d9a03f;
   outline-offset: 3px;
@@ -104,28 +120,28 @@ button:focus-visible {
 
 #notice {
   font-style: italic;
-  color: #5f584e;
+  color: #857c6d;
 }
 
 #version-tag {
   font-size: 0.75rem;
   letter-spacing: 0.25em;
   text-transform: uppercase;
-  color: #3f3a33;
+  color: #6b6255;
 }
 
 #alpha-tag {
   font-size: 0.78rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: #5f584e;
+  color: #857c6d;
 }
 
 .hp-text {
   margin-top: 0.3rem;
   font-size: 0.72rem;
   letter-spacing: 0.08em;
-  color: #6b6255;
+  color: #857c6d;
   min-height: 1em;
 }
 
@@ -184,7 +200,7 @@ button:focus-visible {
 .skill-respec-hint {
   font-size: 0.72rem;
   font-style: italic;
-  color: #5f584e;
+  color: #857c6d;
 }
 
 #toasts {
@@ -251,6 +267,10 @@ input[type='range'] {
 
 #hud-progress-text.gold {
   color: #d9a03f;
+}
+
+#scene-victory {
+  justify-content: center;
 }
 
 #scene-victory h2 {
@@ -382,10 +402,10 @@ input[type='range'] {
   filter: drop-shadow(0 0 14px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 4px rgba(0, 0, 0, 0.6));
 }
 
-.hub-hp-bar {
+#hub-hero .hub-hp-bar {
   position: relative;
   width: 100%;
-  height: 22px;
+  height: 14px;
   background: #1a1712;
 }
 
@@ -505,7 +525,7 @@ input[type='range'] {
 .tile-sub {
   font-size: 0.72rem;
   font-style: italic;
-  color: #5f584e;
+  color: #857c6d;
   text-transform: none;
   letter-spacing: normal;
 }
@@ -522,7 +542,7 @@ input[type='range'] {
   font-size: 0.68rem;
   letter-spacing: 0.34em;
   text-transform: uppercase;
-  color: #5f584e;
+  color: #857c6d;
   margin: 0 0 0.45rem 0.2rem;
 }
 
@@ -556,8 +576,15 @@ input[type='range'] {
 .annal-sub {
   font-size: 0.68rem;
   font-style: italic;
-  color: #5f584e;
+  color: #857c6d;
   letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Ruft: freie Punkte oder Abholbereites. */
+.tile-sub.calling,
+.annal-sub.calling {
+  color: #d9a03f;
 }
 
 .scene {
@@ -568,7 +595,7 @@ input[type='range'] {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 1.5rem;
   padding: clamp(1rem, 2vw, 2.5rem);
   text-align: center;
@@ -584,6 +611,11 @@ input[type='range'] {
   left: clamp(1rem, 2vw, 2.5rem);
   z-index: 30;
   filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.9));
+}
+
+.scene-header button,
+.scene-header button:hover {
+  background: #0b0a0c;
 }
 
 .stat-list {
@@ -695,6 +727,7 @@ input[type='range'] {
   inset: 0;
   z-index: 0;
   background:
+    linear-gradient(0deg, rgba(8, 7, 9, 0.4), transparent 24%),
     radial-gradient(ellipse 85% 52% at 50% 58%, var(--stage-glow, rgba(217, 160, 63, 0.05)), transparent 72%),
     linear-gradient(
       180deg,
@@ -704,18 +737,6 @@ input[type='range'] {
       var(--stage-floor, #15110d) 74%,
       #0d0b09 100%
     );
-}
-
-#arena::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 24%;
-  z-index: 2;
-  pointer-events: none;
-  background: linear-gradient(180deg, transparent, rgba(8, 7, 9, 0.4));
 }
 
 /* Kontinent-Paletten der Bühne: Wand, Horizontlinie, Boden, Glühen. */
@@ -961,15 +982,15 @@ input[type='range'] {
   box-shadow: inset 0 0 clamp(60px, 8vw, 140px) rgba(0, 0, 0, 0.6);
 }
 
-/* Der rote Puls liegt als eigener Layer mit festem Schatten unter den
-   Kämpfern (isolation: isolate hält ihn in der Arena); animiert wird nur
+/* Der rote Puls liegt als eigener Layer mit festem Schatten über der
+   Bühne und unter den Kämpfern; animiert wird nur
    die Deckkraft — der Compositor übernimmt, kein Neu-Malen pro Frame. */
 #arena::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: -1;
+  z-index: 0;
   box-shadow: inset 0 0 clamp(90px, 11vw, 170px) rgba(120, 20, 20, 0.55);
   opacity: 0;
 }
@@ -981,10 +1002,6 @@ input[type='range'] {
 @keyframes low-hp-pulse {
   0%, 100% { opacity: 0; }
   50% { opacity: 1; }
-}
-
-.figure.hit {
-  filter: brightness(2.2);
 }
 
 #enemy-figure.boss {
@@ -1009,8 +1026,9 @@ input[type='range'] {
 :is(.figure, .bestiary-icon).cont-sternenleere { --fig-body: #2a2545; --fig-rim: #59517e; --fig-eye: #b0c4f5; }
 :is(.figure, .bestiary-icon).cont-tiefen { --fig-body: #291f31; --fig-rim: #4f4360; --fig-eye: #c4a8d8; }
 
+/* Der Schein folgt der Silhouette — ein box-shadow zeichnete das Kästchen. */
 #enemy-figure.enraged {
-  box-shadow: 0 0 16px rgba(160, 75, 58, 0.5);
+  filter: drop-shadow(0 0 12px rgba(200, 80, 55, 0.65));
 }
 
 /* Wut: Die Augen flammen auf und der Körper zittert. */
@@ -1046,6 +1064,12 @@ input[type='range'] {
   50% { transform: translateY(-4px); }
 }
 
+/* Getroffen: Mit #arena stärker als die Dauerfilter von Held, Elite, Boss
+   und Nachhall — sonst blitzten nur gewöhnliche Gegner auf. */
+#arena .figure.hit {
+  filter: brightness(2.2);
+}
+
 .fighter-level {
   margin: 0.6rem 0 -0.35rem;
   font-size: 0.7rem;
@@ -1067,7 +1091,7 @@ input[type='range'] {
   font-size: 0.68rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: #6b6255;
+  color: #857c6d;
   min-height: 1em;
 }
 
@@ -1369,7 +1393,7 @@ input[type='range'] {
 
 .patch-date {
   font-size: 0.72rem;
-  color: #5f584e;
+  color: #857c6d;
   letter-spacing: 0.14em;
 }
 
@@ -1504,7 +1528,7 @@ input[type='range'] {
 
 .rarity-legendär { color: #c1663a; }
 
-.rarity-leer { color: #5f584e; }
+.rarity-leer { color: #857c6d; }
 
 .sprite-svg {
   overflow: visible;
@@ -1628,7 +1652,8 @@ input[type='range'] {
   position: absolute;
   bottom: calc(100% + 6px);
   left: 50%;
-  transform: translateX(-50%);
+  /* --tip-shift rückt ihn vom Fensterrand weg (domfx.js, placeTooltip). */
+  transform: translateX(calc(-50% + var(--tip-shift, 0px)));
   background: #121014;
   border: 1px solid #3a352e;
   padding: 0.5rem 0.7rem;
@@ -1637,6 +1662,11 @@ input[type='range'] {
   z-index: 20;
   text-align: left;
   pointer-events: none;
+}
+
+.tooltip.below {
+  bottom: auto;
+  top: calc(100% + 6px);
 }
 
 .tt-name {
@@ -1670,14 +1700,14 @@ input[type='range'] {
 }
 
 .tt-hint {
-  color: #5f584e;
+  color: #857c6d;
   font-size: 0.7rem;
   font-style: italic;
   margin-top: 0.4rem;
 }
 
 .tt-empty {
-  color: #5f584e;
+  color: #857c6d;
   font-size: 0.8rem;
   font-style: italic;
 }
@@ -1707,7 +1737,6 @@ input[type='range'] {
     animation: none !important;
   }
 
-  .scene-enter,
   .impact i,
   .crit-ring,
   .loot-pulse i,

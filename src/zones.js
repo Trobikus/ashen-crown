@@ -150,7 +150,8 @@ export function renderZones() {
     const progressMax = panel.querySelector('.zone-progress-max');
     if (ci === CONTINENTS.length) {
       // Kopf-Fortschritt der Tiefen: die erreichte Tiefe statt des Balkens.
-      const depth = Math.max(0, state.cleared - MAIN_ZONE_COUNT);
+      // Gezählt wie am Schrein: die tiefste offene Tiefe.
+      const depth = Math.max(0, state.cleared + 1 - MAIN_ZONE_COUNT);
       progressText.textContent = depth > 0 ? t('Tiefe {n}', { n: depth }) : '';
       progressMin.hidden = true;
       progressBar.hidden = true;

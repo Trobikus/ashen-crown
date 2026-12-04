@@ -223,10 +223,10 @@ deeper the level, the better the loot and the workshop.
 
 | Path | Focus | Extreme |
 | --- | --- | --- |
-| ⚔️ **Krieg** (War) | damage, crit, attack speed | *Knochenbrecher* — +30 damage, −40 health |
-| 🛡️ **Haut** (Skin) | health, armor | *Blutzoll* — +150 health, −8 % speed |
-| 🏺 **Asche** (Ash) | loot & experience | *Midashand* — +45 % ash, −10 % damage |
-| 👁️ **Geist** (Spirit) | crit, crit damage, speed | *Zeitraffung* — +35 % attack speed, −8 armor |
+| ⚔️ **Krieg** (War) | damage, crit, attack speed | *Knochenbrecher* — +15 damage, −20 health |
+| 🛡️ **Haut** (Skin) | health, armor | *Blutzoll* — +75 health, −4 % speed |
+| 🏺 **Asche** (Ash) | loot & experience | *Midashand* — +23 % ash, −5 % damage |
+| 👁️ **Geist** (Spirit) | crit, crit damage, speed | *Zeitraffung* — +18 % attack speed, −4 armor |
 
 ## 🔭 Roadmap — non-binding
 

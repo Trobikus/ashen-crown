@@ -10,7 +10,7 @@ const dropOf = (s, key) => s.drops?.[key] ?? 0;
 // Volles Gedächtnis: Irgendein Stück (getragen oder im Inventar) erinnert
 // 300 Beutezüge gegen eine Familie — der Deckel je Stück ist der Meilenstein.
 const fullMemoryOwned = (s) => {
-  const items = [...Object.values(s.equipment ?? {}), ...(Array.isArray(s.inventory) ? s.inventory : [])];
+  const items = [...Object.values(s.equipment ?? {}), ...(Array.isArray(s.inventory) ? s.inventory : []), ...(Array.isArray(s.overflow) ? s.overflow : [])];
   return items.some((item) => item?.memory && Object.values(item.memory).some((kills) => memoryTier(kills) >= 3));
 };
 
@@ -35,8 +35,8 @@ export const ACHIEVEMENTS = [
   { id: 'ernte-10000', name: 'Schrecken der Asche', desc: 'Erlege 10.000 Kreaturen.', ruhm: 3, check: (s) => s.kills >= 10000, progress: (s) => [Math.min(s.kills, 10000), 10000] },
 
   { id: 'sturz-1', name: 'Erster Sturz', desc: 'Falle zum ersten Mal — die Asche nimmt ihren Zoll.', ruhm: 1, check: (s) => s.deaths >= 1, progress: (s) => [Math.min(s.deaths, 1), 1] },
-  { id: 'sturz-10', name: 'Zollschuldner', desc: 'Falle 10 Male.', ruhm: 2, check: (s) => s.deaths >= 10, progress: (s) => [Math.min(s.deaths, 10), 10] },
-  { id: 'sturz-50', name: 'Halb Asche', desc: 'Falle 50 Male.', ruhm: 3, check: (s) => s.deaths >= 50, progress: (s) => [Math.min(s.deaths, 50), 50] },
+  { id: 'sturz-10', name: 'Zollschuldner', desc: 'Falle 10 Mal.', ruhm: 2, check: (s) => s.deaths >= 10, progress: (s) => [Math.min(s.deaths, 10), 10] },
+  { id: 'sturz-50', name: 'Halb Asche', desc: 'Falle 50 Mal.', ruhm: 3, check: (s) => s.deaths >= 50, progress: (s) => [Math.min(s.deaths, 50), 50] },
 
   { id: 'zeit-1', name: 'Erwacht', desc: 'Verbringe 1 Stunde im Spiel.', ruhm: 1, check: (s) => s.playtimeMs >= 3600e3, progress: (s) => [Math.min(s.playtimeMs, 3600e3), 3600e3], format: 'zeit' },
   { id: 'zeit-10', name: 'Brennende Geduld', desc: 'Verbringe 10 Stunden im Spiel.', ruhm: 2, check: (s) => s.playtimeMs >= 36000e3, progress: (s) => [Math.min(s.playtimeMs, 36000e3), 36000e3], format: 'zeit' },
@@ -58,7 +58,7 @@ export const ACHIEVEMENTS = [
   // Wiederkehrende Quellen: Die Ruhm-Wirtschaft soll mit dem Spiel wachsen,
   // nicht nach einem Durchgang enden — Jagd, Stürze, Zeit, Beute, Tiefen.
   { id: 'ernte-50000', name: 'Schrecken der Tiefen', desc: 'Erlege 50.000 Kreaturen.', ruhm: 4, check: (s) => s.kills >= 50000, progress: (s) => [Math.min(s.kills, 50000), 50000] },
-  { id: 'sturz-200', name: 'Vom Tode gezeichnet', desc: 'Falle 200 Male.', ruhm: 4, check: (s) => s.deaths >= 200, progress: (s) => [Math.min(s.deaths, 200), 200] },
+  { id: 'sturz-200', name: 'Vom Tode gezeichnet', desc: 'Falle 200 Mal.', ruhm: 4, check: (s) => s.deaths >= 200, progress: (s) => [Math.min(s.deaths, 200), 200] },
   { id: 'zeit-100', name: 'Ewigkeit in Grau', desc: 'Verbringe 100 Stunden im Spiel.', ruhm: 4, check: (s) => s.playtimeMs >= 360000e3, progress: (s) => [Math.min(s.playtimeMs, 360000e3), 360000e3], format: 'zeit' },
   { id: 'beute-2000', name: 'Beutefürst', desc: 'Finde 2.000 Beutestücke.', ruhm: 4, check: (s) => dropTotal(s) >= 2000, progress: (s) => [Math.min(dropTotal(s), 2000), 2000] },
   { id: 'legendaer-50', name: 'Kronsammler', desc: 'Finde 50 legendäre Stücke.', ruhm: 4, check: (s) => dropOf(s, 'legendär') >= 50, progress: (s) => [Math.min(dropOf(s, 'legendär'), 50), 50] },

@@ -10,6 +10,8 @@ import { memoryHtml } from './items.js';
 
 import { el } from './dom.js';
 
+import { syncHtml } from './domfx.js';
+
 
 
 // Kosten und Werkstatt-Stufe bleiben am letzten Hauptspiel-Ziel verankert.
@@ -26,12 +28,12 @@ let selectedCraftSlot = null;
 // Meisterschaft neu schmieden ist die teuerste wiederholbare Handlung —
 // Doppelklick-Bestätigung wie bei Respec/Reset, damit kein Fehlklick den
 // Perfekt-Wurf wegwirft.
-let masteryArmed = false;
+let masteryArmed = null; // 'mastery' | 'relicmastery'
 
 let masteryArmTimer = null;
 
 const disarmMastery = () => {
-  masteryArmed = false;
+  masteryArmed = null;
   clearTimeout(masteryArmTimer);
   masteryArmTimer = null;
 };
@@ -94,19 +96,30 @@ function craftRerollMastery(slotKey, hooks) {
   hooks.after();
 }
 
-// Tiefen-Meisterschaft neu schmieden: kostet Ruhm statt Asche — günstig und
-// ohne Bestätigung, weil beliebig wiederholbar. Die Jagd nach dem perfekten
+// Tiefen-Meisterschaft neu schmieden: kostet Ruhm statt Asche — und Ruhm ist
+// endlich, darum fragt auch dieser Knopf nach. Die Jagd nach dem perfekten
 // zweiten Wurf ist das Endgame-Ziel der Ruhm-Währung.
 function craftRerollRelicMastery(slotKey, hooks) {
   const item = state.equipment[slotKey];
   if (!item?.mastery2) return;
   if (ruhmAvailable(state) < RUHM_RELIC_REROLL_COST) {
+    disarmMastery();
     renderCrafting();
     return;
   }
   state.ruhmAusgegeben += RUHM_RELIC_REROLL_COST;
   item.mastery2 = rollChangedMastery(gearSlotOf(slotKey).stat, item.mastery2);
+  disarmMastery();
   hooks.after();
+}
+
+// Der Werkstatt-Bonus folgt Stufe und Ilvl des Stücks — nach dem Verstärken
+// wie nach dem Umschmieden.
+function applyEnhanceBonus(slotKey, item) {
+  const bonus = enhanceBonusValue(slotKey, item, item.enhance);
+  item.enhanceBonus = gearSlotOf(slotKey).stat === 'damage'
+    ? { damage: bonus }
+    : { hp: bonus, armor: Math.max(1, Math.round(bonus * 0.4)) };
 }
 
 function craftEnhance(slotKey, hooks) {
@@ -116,12 +129,7 @@ function craftEnhance(slotKey, hooks) {
   if (state.ash < cost) return;
   state.ash -= cost;
   item.enhance += 1;
-  const bonus = enhanceBonusValue(slotKey, item, item.enhance);
-  if (gearSlotOf(slotKey).stat === 'damage') {
-    item.enhanceBonus = { damage: bonus };
-  } else {
-    item.enhanceBonus = { hp: bonus, armor: Math.max(1, Math.round(bonus * 0.4)) };
-  }
+  applyEnhanceBonus(slotKey, item);
   hooks.after();
 }
 
@@ -145,6 +153,7 @@ function craftReforge(slotKey, hooks) {
   item.name = `${baseItem.name} ${next.suffix}`;
   Object.assign(item, rollItemValues(slot, next, reforgeIlvl, baseItem));
   if (next.key === 'legendär') item.mastery = rollMastery(slot.stat);
+  if (item.enhance > 0) applyEnhanceBonus(slotKey, item);
   hooks.after();
 }
 
@@ -166,7 +175,7 @@ function renderCrafting() {
 function renderCraftDetail() {
   const item = state.equipment[selectedCraftSlot];
   if (!item) {
-    el.craftDetail.innerHTML = `<p class="craft-hint">${t('Wähle links einen besetzten Ausrüstungsslot, den du schmieden willst.')}</p>`;
+    syncHtml(el.craftDetail, `<p class="craft-hint">${t('Wähle einen besetzten Ausrüstungsslot, den du schmieden willst.')}</p>`);
     return;
   }
   const rarity = rarityOf(item.rarity);
@@ -185,17 +194,17 @@ function renderCraftDetail() {
     ? `
     <div class="craft-action">
       <div class="craft-action-head">${t('Meisterschaft neu schmieden')}<span>${t('Würfelt den goldenen Bonus neu — der alte Wurf verfällt')}</span></div>
-      <button class="btn-small ${masteryArmed ? 'armed' : ''}" data-craft="mastery" ${state.ash < mCost ? 'disabled' : ''}>${masteryArmed ? t('Wirklich? Neu würfeln.') : state.ash < mCost ? t('Zu wenig Asche — du hast {n}', { n: formatNum(state.ash) }) : t('Neu schmieden · {n} Asche', { n: formatNum(mCost) })}</button>
+      <button class="btn-small ${masteryArmed === 'mastery' ? 'armed' : ''}" data-craft="mastery" ${state.ash < mCost ? 'disabled' : ''}>${masteryArmed === 'mastery' ? t('Wirklich? Neu würfeln.') : state.ash < mCost ? t('Zu wenig Asche — du hast {n}', { n: formatNum(state.ash) }) : t('Neu schmieden · {n} Asche', { n: formatNum(mCost) })}</button>
     </div>`
     : '';
   const relicMasteryAction = item.mastery2
     ? `
     <div class="craft-action">
       <div class="craft-action-head">${t('Tiefen-Meisterschaft neu schmieden')}<span>${t('Würfelt die zweite Meisterschaft neu · kostet Ruhm statt Asche')}</span></div>
-      <button class="btn-small" data-craft="relicmastery" ${ruhmAvailable(state) < RUHM_RELIC_REROLL_COST ? 'disabled' : ''}>${ruhmAvailable(state) < RUHM_RELIC_REROLL_COST ? t('Zu wenig Ruhm — du hast {n}', { n: ruhmAvailable(state) }) : t('Neu schmieden · {n} Ruhm', { n: RUHM_RELIC_REROLL_COST })}</button>
+      <button class="btn-small ${masteryArmed === 'relicmastery' ? 'armed' : ''}" data-craft="relicmastery" ${ruhmAvailable(state) < RUHM_RELIC_REROLL_COST ? 'disabled' : ''}>${masteryArmed === 'relicmastery' ? t('Wirklich? Neu würfeln.') : ruhmAvailable(state) < RUHM_RELIC_REROLL_COST ? t('Zu wenig Ruhm — du hast {n}', { n: ruhmAvailable(state) }) : t('Neu schmieden · {n} Ruhm', { n: RUHM_RELIC_REROLL_COST })}</button>
     </div>`
     : '';
-  el.craftDetail.innerHTML = `
+  syncHtml(el.craftDetail, `
     <div class="craft-item">
       <div class="tt-name rarity-${rarity.key}">${itemNameOf(item)}${item.enhance ? ` +${item.enhance}` : ''}</div>
       <div class="tt-rarity rarity-${rarity.key}">${t(rarity.label)} · Ilvl ${formatNum(itemIlvl(item))}</div>
@@ -216,7 +225,7 @@ function renderCraftDetail() {
         : `<span class="craft-hint">${t('Maximale Seltenheit erreicht.')}</span>`}
     </div>
     ${masteryAction}
-    ${relicMasteryAction}`;
+    ${relicMasteryAction}`);
 }
 
 export function bindCraftEvents(hooks) {
@@ -245,23 +254,22 @@ export function bindCraftEvents(hooks) {
 
     else if (btn.dataset.craft === 'reforge') craftReforge(selectedCraftSlot, hooks);
 
-    else if (btn.dataset.craft === 'relicmastery') craftRerollRelicMastery(selectedCraftSlot, hooks);
-
-    else if (btn.dataset.craft === 'mastery') {
+    else {
       // Doppelklick-Bestätigung: Erster Klick bewaffnet, vier Sekunden später
       // entschärft sich der Knopf von selbst.
-      if (!masteryArmed) {
-        masteryArmed = true;
+      if (masteryArmed !== btn.dataset.craft) {
+        masteryArmed = btn.dataset.craft;
         clearTimeout(masteryArmTimer);
         masteryArmTimer = setTimeout(() => {
-          masteryArmed = false;
+          masteryArmed = null;
           masteryArmTimer = null;
           renderCrafting();
         }, 4000);
         renderCrafting();
         return;
       }
-      craftRerollMastery(selectedCraftSlot, hooks);
+      if (btn.dataset.craft === 'mastery') craftRerollMastery(selectedCraftSlot, hooks);
+      else craftRerollRelicMastery(selectedCraftSlot, hooks);
     }
 
   });

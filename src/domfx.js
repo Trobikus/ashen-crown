@@ -35,6 +35,36 @@ function setText(node, value) {
   if (node.textContent !== value) node.textContent = value;
 }
 
+// Listen, die der 3-Sekunden-Tick streift: nur bei geändertem Markup
+// austauschen — sonst gehen Fokus, Klicks und laufende Animationen verloren.
+function syncRows(container, rows) {
+  const markup = rows.map((row) => row.outerHTML).join('');
+  if (markup && container.__markup === markup) return;
+  container.__markup = markup;
+  container.replaceChildren(...rows);
+}
+
+function syncHtml(container, html) {
+  if (container.__markup === html) return;
+  container.__markup = html;
+  container.innerHTML = html;
+}
+
+// Tooltips bleiben im Fenster: oben kein Platz → nach unten klappen, seitlich
+// so weit einrücken, wie sie überstehen.
+function placeTooltip(e) {
+  const tip = e.target.closest?.('.has-tooltip')?.querySelector(':scope > .tooltip');
+  if (!tip) return;
+  tip.classList.remove('below');
+  tip.style.setProperty('--tip-shift', '0px');
+  const rect = tip.getBoundingClientRect();
+  if (!rect.width) return;
+  tip.classList.toggle('below', rect.top < 4);
+  const over = Math.max(0, rect.right + 4 - document.documentElement.clientWidth);
+  const under = Math.max(0, 4 - rect.left);
+  tip.style.setProperty('--tip-shift', `${under - over}px`);
+}
+
 function setWidth(node, pct) {
   const width = `${pct}%`;
   if (node.style.width !== width) node.style.width = width;
@@ -53,7 +83,7 @@ function setHpBar(fill, ghost, pct) {
   const width = `${clamped}%`;
   if (ghost) {
     const previous = parseFloat(fill.style.width);
-    ghost.classList.toggle('healing', !(previous <= clamped));
+    ghost.classList.toggle('healing', previous < clamped);
     if (ghost.style.width !== width) ghost.style.width = width;
   }
   if (fill.style.width !== width) fill.style.width = width;
@@ -91,7 +121,8 @@ function spawnHealFloat(fighter, amount) {
   const span = document.createElement('span');
   span.className = 'dmg-float heal';
   span.textContent = `+${formatNum(amount)}`;
-  span.style.left = `${35 + Math.random() * 30}%`;
+  // Links von den Schadenszahlen — sonst überdecken sich beide.
+  span.style.left = `${Math.random() * 12}%`;
   effektAnhängen(fighter, span, 900);
 }
 
@@ -197,7 +228,7 @@ function refreshArenaParticles() {
 }
 
 export {
-  flash, pulseClass, setText, setWidth, setHidden, setHpBar,
+  flash, pulseClass, syncRows, syncHtml, placeTooltip, setText, setWidth, setHidden, setHpBar,
   spawnDamageFloat, spawnHealFloat, spawnMissFloat, spawnSlash, spawnImpact,
   flashButton, refreshArenaParticles, CONTINENT_FIGURE_CLASSES,
 };

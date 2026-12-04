@@ -430,6 +430,7 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     item.name = `${baseItem.name} ${next.suffix}`;
     Object.assign(item, D.rollItemValues(slot, next, reforgeIlvl, baseItem, D.zoneIndexForIlvl(reforgeIlvl)));
     if (next.key === 'legendär') item.mastery = D.rollMastery(slot.stat);
+    if (item.enhance > 0) item.enhanceBonus = { damage: D.enhanceBonusForItem(slotKey, item, item.enhance, craftIlvl()) };
   };
 
   const buyUpgrades = () => {

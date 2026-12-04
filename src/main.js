@@ -1,7 +1,7 @@
 import { startGame, openOptions } from './game.js';
 import { initUpdater, suppressUpdate } from './updater.js';
 import { initAudio } from './audio.js';
-import { loadSettings } from './settings.js';
+import { loadSettings, saveSettings } from './settings.js';
 import { applyFullscreenSetting } from './display.js';
 import { initPatchNotes } from './patchnotes.js';
 import { settings } from './state.js';
@@ -15,6 +15,15 @@ loadSettings();
 setLangPreference(settings.lang ?? 'auto');
 applyStaticI18n();
 applyFullscreenSetting();
+
+// Esc verlässt das Vollbild am Schalter vorbei — der Wunsch folgt, sonst
+// holte die nächste Optionsänderung das Vollbild zurück.
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement || !settings.displayFullscreen) return;
+  settings.displayFullscreen = false;
+  saveSettings();
+  document.querySelector('[data-setting="displayFullscreen"]').checked = false;
+});
 
 const notice = document.getElementById('notice');
 

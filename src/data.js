@@ -1006,7 +1006,9 @@ function formatNum(value) {
   const sign = value < 0 ? '-' : '';
   const abs = Math.abs(value);
   if (abs < 1000) return `${sign}${Math.round(abs)}`;
-  const tier = Math.min(Math.floor(Math.log10(abs) / 3), NUM_SUFFIXES.length - 1);
+  let tier = Math.min(Math.floor(Math.log10(abs) / 3), NUM_SUFFIXES.length - 1);
+  // Rundet der Wert auf 1000, gehört er schon zur nächsten Einheit (1M statt 1000k).
+  if (Math.round(abs / 1000 ** tier) >= 1000 && tier < NUM_SUFFIXES.length - 1) tier += 1;
   const scaled = abs / 1000 ** tier;
   let text = scaled.toFixed(scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2);
   if (text.includes('.')) text = text.replace(/0+$/, '').replace(/\.$/, '');

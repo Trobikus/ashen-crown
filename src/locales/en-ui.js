@@ -51,7 +51,7 @@ export const EN_UI = {
   'Rüstung': 'Armor',
   'Wandelt Rüstung in Schadensminderung um — der Schutz wächst mit der Rüstung, aber schwindende Zuwächse: starke Gegner durchdringen mehr. Und egal wie viel Rüstung du stapelst: Mehr als die Hälfte des Schadens kommt immer durch. Mindestens 1 Schaden trifft sowieso. Ein Punkt: +1.': 'Turns armor into damage reduction — protection grows with armor, but with diminishing returns: strong enemies pierce more. And no matter how much armor you stack: more than half the damage always comes through. At least 1 damage lands regardless. One point: +1.',
   'Kritische Chance': 'Crit Chance',
-  'Chance, einen Schlag für doppelten Schaden zu treffen. Ein Punkt: +1 %.': 'Chance to strike for double damage. One point: +1 %.',
+  'Chance auf einen kritischen Treffer, höchstens 75 %. Ein Punkt: +1 %.': 'Chance to land a critical hit, 75 % at most. One point: +1 %.',
   'Kritischer Schaden': 'Crit Damage',
   'Multiplikator eines kritischen Treffers.': 'Multiplier of a critical hit.',
   'Lifeleech': 'Lifeleech',
@@ -144,8 +144,13 @@ export const EN_UI = {
   'Spielzeit': 'Playtime',
   'Tode': 'Deaths',
   'Befreite Gebiete': 'Freed Areas',
-  'Höchst errungenes Gebiet': 'Deepest Conquered Area',
-  'Die Asche zählt. Sie vergisst nicht.': 'The ash counts. It does not forget.',
+  'Höchstes errungenes Gebiet': 'Deepest Conquered Area',
+  'Name des Helden': 'Hero Name',
+  'So erinnert sich die Asche an dich': 'How the ash remembers you',
+  'Umbenennen': 'Rename',
+  'Übernehmen': 'Apply',
+  '1 Punkt frei': '1 point free',
+  '{n} zum Abholen': '{n} to claim',
   '{a} von {b}': '{a} of {b}',
 
   // ——— Gebiete-Karte ———
@@ -159,7 +164,7 @@ export const EN_UI = {
   // ——— Werkstatt ———
   'Asche:': 'Ash:',
   'Aus Asche wird Form. Oder Staub.': 'From ash comes form. Or dust.',
-  'Wähle links einen besetzten Ausrüstungsslot, den du schmieden willst.': 'Choose a filled equipment slot on the left to forge.',
+  'Wähle einen besetzten Ausrüstungsslot, den du schmieden willst.': 'Choose a filled equipment slot to forge.',
   'Rollt eine Meisterschaft': 'Rolls a mastery',
   'Werte werden neu gewürfelt': 'Values are rerolled',
   'Meisterschaft neu schmieden': 'Reforge Mastery',
@@ -329,7 +334,6 @@ export const EN_UI = {
   // ——— Errungenschaften & Ruhm-Laden (records.js) ———
   'Errungenschaft erfüllt: {name} — bereit zum Abholen.': 'Achievement unlocked: {name} — ready to claim.',
   'Ruhm eingeheimst: +{n} Ruhm.': 'Glory pocketed: +{n} glory.',
-  'Erlege Kreaturen, um ihre Einträge zu entschleiern.': 'Slay creatures to unveil their entries.',
   '{zone} · {n} erlegt': '{zone} · {n} slain',
   '{zone} · Noch nie erlegt.': '{zone} · Never slain yet.',
   '{known} von {total} Kreaturen erlegt.': '{known} of {total} creatures slain.',

@@ -13,7 +13,7 @@ import { state, settings, inventoryCap, deathPenalty, ashGainFactor, xpGainFacto
 
 import { loadSettings, saveSettings, applySettings } from './settings.js';
 
-import { TICK_MS, ATTACK_INTERVAL_MS, STATS_SYNC_INTERVAL_MS, BOSS_AFTER_KILLS, ELITE_EVERY_KILLS, MAIN_ZONE_COUNT, LAST_ZONE_INDEX, GEAR_SLOTS, ARMOR_RESISTANCE, ENRAGE_THRESHOLD, ENRAGE_INTERVAL_MULT, HUB_REGEN_PER_SECOND, ENEMY_MISS_CHANCE, HERO_MISS_CHANCE, DAMAGE_VARIANCE, SKILL_TREE_UNLOCK_LEVEL, STAT_POINTS_PER_LEVEL, enemyXpMultiplier, continentKeyOf, xpNeeded, zoneDef, formatNum, itemNameOf, growMemory, ARCHETYPE_LABELS } from './data.js';
+import { TICK_MS, ATTACK_INTERVAL_MS, STATS_SYNC_INTERVAL_MS, BOSS_AFTER_KILLS, ELITE_EVERY_KILLS, MAIN_ZONE_COUNT, LAST_ZONE_INDEX, GEAR_SLOTS, ARMOR_RESISTANCE, ENRAGE_THRESHOLD, ENRAGE_INTERVAL_MULT, CRIT_CHANCE_CAP, HUB_REGEN_PER_SECOND, ENEMY_MISS_CHANCE, HERO_MISS_CHANCE, DAMAGE_VARIANCE, SKILL_TREE_UNLOCK_LEVEL, STAT_POINTS_PER_LEVEL, enemyXpMultiplier, continentKeyOf, xpNeeded, zoneDef, formatNum, itemNameOf, growMemory, ARCHETYPE_LABELS } from './data.js';
 
 import { scaledEnemy, statBonus, heroDamage, heroMaxHp, heroArmor, heroCritChance, heroAttackSpeed, critMultiplier, heroLifeleech, heroMemoryBonus } from './stats.js';
 
@@ -41,9 +41,9 @@ import { echoEnemy, echoManifests } from './echo.js';
 
 import { spriteSvgFor, archetypeOf } from './sprites.js';
 
-import { flash, pulseClass, setText, setWidth, setHidden, setHpBar, spawnDamageFloat, spawnHealFloat, spawnMissFloat, spawnSlash, spawnImpact, flashButton, refreshArenaParticles, CONTINENT_FIGURE_CLASSES } from './domfx.js';
+import { placeTooltip, flash, pulseClass, setText, setWidth, setHidden, setHpBar, spawnDamageFloat, spawnHealFloat, spawnMissFloat, spawnSlash, spawnImpact, flashButton, refreshArenaParticles, CONTINENT_FIGURE_CLASSES } from './domfx.js';
 
-import { showOverlay, hideOverlay, showDismissibleOverlay, dismissOverlay, cancelScene, clearSceneTimer } from './overlay.js';
+import { showOverlay, hideOverlay, showDismissibleOverlay, dismissOverlay, isDismissible, cancelScene, clearSceneTimer } from './overlay.js';
 
 import { save, purgeSaves, loadSave, consumeSaveNotice, exportSave, importSave } from './saveio.js';
 
@@ -84,6 +84,9 @@ const DESCEND_GRACE_MS = 5000;
 let descendGraceMs = DESCEND_GRACE_MS;
 
 let lastHubTick = null;
+
+// Nur die eben freigekämpfte Tür heilt — durch alte Türen geht es ohne Segen.
+let doorHeals = false;
 
 let hasSave = false;
 
@@ -281,7 +284,9 @@ function gainXp(amount) {
 }
 
 function allocateStat(stat) {
-  const amount = Math.min(statSpendAmount, state.statPoints);
+  // Über dem Krit-Deckel verpufft jeder Punkt — dort nimmt der Held keine an.
+  const room = stat === 'crit' ? Math.ceil(CRIT_CHANCE_CAP - heroCritChance()) : Infinity;
+  const amount = Math.min(statSpendAmount, state.statPoints, room);
   if (amount <= 0) return;
   state.statPoints -= amount;
   if (stat === 'damage') state.damage += amount;
@@ -409,6 +414,7 @@ function killEnemy() {
   if (def.boss) {
     const firstClear = state.cleared <= state.zone;
     state.cleared = Math.max(state.cleared, state.zone + 1);
+    doorHeals = firstClear;
     if (!state.crownWon && state.zone === LAST_ZONE_INDEX) {
       state.crownWon = true;
       enemy = null;
@@ -507,7 +513,7 @@ function heroAttack() {
   pulseClass(el.enemyFigure, 'recoil');
   enemy.hp -= damage;
   applyLifeleech(damage);
-  flash(el.heroFigure);
+  flash(el.enemyFigure);
   spawnImpact(el.enemyFighter, isCrit ? 'crit' : 'hit');
   spawnDamageFloat(el.enemyFighter, damage, isCrit);
   if (enemy.hp <= 0) {
@@ -536,7 +542,7 @@ function enemyAttack() {
   heroHp -= taken;
   enemy.hitsOnHero += 1;
   enemy.damageToHero += taken;
-  flash(el.enemyFigure);
+  flash(el.heroFigure);
   pulseClass(el.heroFigure, 'recoil');
   spawnImpact(el.heroFighter, 'wound');
   spawnDamageFloat(el.heroFighter, taken);
@@ -559,7 +565,6 @@ function retreatHint() {
   const back = lname(zoneDef(state.zone).name);
   const from = state.zone;
   const moved = retreatAfterDeath(enemy?.type, killsSinceDeath);
-  killsSinceDeath = 0;
   if (!moved) return '';
   const to = lname(zoneDef(state.zone).name);
   return state.zone < from
@@ -594,6 +599,7 @@ function die() {
   const recap = enemy
     ? t('<br><br>Gefallen gegen <strong>{name}</strong> (Lv {level}): {hits} Treffer, {damage} Schaden insgesamt.', { name: escapeHtml(enemyDisplayName(enemy)), level: enemy.level, hits: enemy.hitsOnHero, damage: formatNum(enemy.damageToHero) })
     : '';
+  killsSinceDeath = 0;
   const text = t('<strong>{name}</strong> ist gefallen — die Asche nimmt dich zurück{toll}. Am Schrein erwachst du mit {pct} % deiner Lebenskraft.', {
     name: escapeHtml(lname(state.heroName)),
     toll: toll > 0 ? t(', und ihren Zoll: {n} Asche', { n: formatNum(toll) }) : '',
@@ -635,7 +641,7 @@ function tick() {
     heroAttack();
   }
   if (enemy && enemyAttackProgress >= enemyAttackInterval()) {
-    enemyAttackProgress = 0;
+    enemyAttackProgress -= enemyAttackInterval();
     enemyAttack();
   }
 }
@@ -729,6 +735,8 @@ function renderEnemyTooltip() {
     <div class="tt-stat">${t('Deine Rüstung mindert: {p} %', { p: Math.round(reduction * 100) })}</div>`;
 }
 
+const pointsFree = (n) => (n > 0 ? (n === 1 ? t('1 Punkt frei') : t('{n} Punkte frei', { n })) : null);
+
 function render() {
   setText(el.hubLevel, state.level);
   setText(el.hubAsh, formatNum(state.ash));
@@ -740,7 +748,7 @@ function render() {
   setText(el.statPointsValue, state.statPoints);
   const hasPoints = state.statPoints > 0;
   for (const button of el.statPlusButtons) {
-    setHidden(button, !hasPoints);
+    setHidden(button, !hasPoints || (button.dataset.stat === 'crit' && heroCritChance() >= CRIT_CHANCE_CAP));
   }
   for (const button of el.spendButtons) {
     button.classList.toggle('active', Number(button.dataset.amount) === statSpendAmount);
@@ -761,7 +769,13 @@ function render() {
   // mit der ersten Beute — hint-drop hält sie dauerhaft sichtbar, sobald
   // einmal etwas gefunden wurde.
   setHidden(el.tileSkills, skillsLocked);
-  setText(el.tileSkillsSub, state.skillPoints > 0 ? t('{n} Punkte frei', { n: state.skillPoints }) : t('Wähle weise'));
+  setText(el.tileSkillsSub, pointsFree(state.skillPoints) ?? t('Wähle weise'));
+  setText(el.tileHeroSub, pointsFree(state.statPoints) ?? t('Der Erweckte'));
+  const claimable = state.achievementsPending?.length ?? 0;
+  setText(el.tileAchievementsSub, claimable > 0 ? t('{n} zum Abholen', { n: claimable }) : t('Ruhm wird gezählt'));
+  el.tileSkillsSub.classList.toggle('calling', state.skillPoints > 0);
+  el.tileHeroSub.classList.toggle('calling', state.statPoints > 0);
+  el.tileAchievementsSub.classList.toggle('calling', claimable > 0);
   setHidden(el.tileCrafting, !(state.inventory.length > 0 || state.hints['hint-drop']));
   setHidden(el.tileThrone, !state.crownWon);
   setText(el.tileThroneSub, state.crownWon && state.cleared >= MAIN_ZONE_COUNT
@@ -805,7 +819,8 @@ function render() {
   setText(el.heroLevel, t('Lv {n} · Held', { n: state.level }));
   el.game.classList.toggle('low-hp', state.inField && !paused && heroHp / heroMaxHp() <= 0.25);
   setHpBar(el.heroHp, el.heroHpGhost, (heroHp / heroMaxHp()) * 100);
-  setText(el.heroHpText, `${formatNum(Math.max(0, heroHp))} / ${formatNum(heroMaxHp())}`);
+  setText(el.fighterName, lname(state.heroName));
+  setText(el.heroHpText, `${formatNum(Math.ceil(Math.max(0, heroHp)))} / ${formatNum(heroMaxHp())}`);
   // XP-Streifen: Der Stufenfortschritt läuft unter dem HP-Balken mit.
   const xpNeed = xpNeeded(state.level);
   setWidth(el.heroXpFill, Math.min(100, (state.xp / xpNeed) * 100));
@@ -954,6 +969,7 @@ function enterZone(index) {
   if (index < 0 || index > state.cleared) return;
   state.zone = index;
   state.zoneKills = 0;
+  doorHeals = false;
   announceContinent(index);
   save();
 }
@@ -974,19 +990,24 @@ function playIntro() {
 // oder der Knopf bestätigen. Steuerzeichen schneidet die Save-Härtung ohnehin
 // weg; hier klemmen wir nur Zeilenabstände und Länge vor. Wer leer lässt,
 // bleibt schlicht „Held".
-function askHeroName() {
+function askHeroName(rename = false) {
   showOverlay(`
     <h3>${t('Wie nennst du dich?')}</h3>
     <p>${t('Die Asche wird dich so erinnern — Lauf für Lauf, bis du selbst vergisst.')}</p>
     <input id="hero-name-input" class="hero-name-input" maxlength="24" autocomplete="off" spellcheck="false" placeholder="${t('Held')}">
-    <button id="hero-name-confirm" class="btn-small hero-name-confirm">${t('Erwache')}</button>
+    <button id="hero-name-confirm" class="btn-small hero-name-confirm">${rename ? t('Übernehmen') : t('Erwache')}</button>
   `, true);
   const input = document.getElementById('hero-name-input');
+  if (rename && state.heroName !== 'Held') input.value = state.heroName;
   const confirm = () => {
     state.heroName = (input.value || '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Held';
     state.hints['hint-intro'] = true;
     save();
     hideOverlay();
+    if (rename) {
+      render();
+      return;
+    }
     showDismissibleOverlay(t('So sei gegrüßt, <strong>{name}</strong> — die Asche erinnert sich an dich.', { name: escapeHtml(lname(state.heroName)) }), 4400, true);
     render();
   };
@@ -1030,6 +1051,7 @@ function returnToHub() {
   }
   cancelScene();
   paused = true;
+  doorHeals = false;
   state.inField = false;
   setLowHp(false);
   setBossFight(false);
@@ -1084,11 +1106,12 @@ function bindEvents() {
   el.doorButton.addEventListener('click', () => {
     if (state.zone + 1 > state.cleared) return;
     state.comeback = null; // selbst gewählt — keine Rückkehr von allein
+    const heals = doorHeals;
     enterZone(state.zone + 1);
     enemy = null;
     heroAttackProgress = 0;
     enemyAttackProgress = 0;
-    heroHp = heroMaxHp();
+    if (heals) heroHp = heroMaxHp();
     spawnEnemy();
     render();
   });
@@ -1096,6 +1119,13 @@ function bindEvents() {
   el.victoryContinue.addEventListener('click', returnToHub);
   el.hubOptions.addEventListener('click', () => openOptions('hub'));
   el.overlay.addEventListener('click', dismissOverlay);
+  document.addEventListener('pointerover', placeTooltip);
+  document.addEventListener('focusin', placeTooltip);
+  document.addEventListener('keydown', (e) => {
+    if (!['Escape', 'Enter', ' '].includes(e.key) || e.repeat || !isDismissible()) return;
+    e.preventDefault();
+    dismissOverlay();
+  });
   bindSceneTabs(el.optionsTabs, el.optionsPanel, (tab) => {
     // Sofort rendern — der Guard in renderStats überspringt den Reiter,
     // solange er verborgen ist; ohne diesen Aufruf bliebe er bis zum
@@ -1148,6 +1178,7 @@ function bindEvents() {
       .catch(() => flashButton(el.exportButton, t('Fehlgeschlagen')));
   });
   el.importButton.addEventListener('click', importSave);
+  el.renameButton.addEventListener('click', () => askHeroName(true));
   el.feedbackButton.addEventListener('click', () => {
     const url = 'https://github.com/Trobikus/ashen-crown/issues';
     navigator.clipboard?.writeText(url).catch(() => {});
@@ -1314,6 +1345,8 @@ function ensureInit() {
   });
 }
 
+const isUnborn = () => !state.hints['hint-intro'] && state.heroName === 'Held' && state.kills === 0 && state.prestigeRuns === 0;
+
 export function startGame() {
   ensureInit();
   showScreen(el.hub);
@@ -1322,8 +1355,7 @@ export function startGame() {
     visited = true;
     // Der 3-Sekunden-Tick speichert schon während des Intros — ob es noch
     // aussteht, entscheidet darum der unberührte Held, nicht der Spielstand.
-    const unborn = !state.hints['hint-intro'] && state.heroName === 'Held' && state.kills === 0 && state.prestigeRuns === 0;
-    if (!hasSave || unborn) {
+    if (!hasSave || isUnborn()) {
       paused = true;
       playIntro();
     } else {
@@ -1341,6 +1373,8 @@ export function startGame() {
 
 export function openOptions(from) {
   ensureInit();
+  // Vor dem Erwachen gibt es noch niemanden umzubenennen.
+  el.renameButton.disabled = isUnborn();
   optionsReturnScreen = from === 'menu' ? el.menu : el.hub;
   showScreen(el.sceneOptions);
   render();

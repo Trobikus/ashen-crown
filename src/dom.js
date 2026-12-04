@@ -101,6 +101,10 @@ function cacheDom() {
   el.importButton = document.getElementById('btn-import-save');
   el.respecButton = document.getElementById('btn-respec');
   el.respecCost = document.getElementById('respec-cost');
+  el.tileHeroSub = document.getElementById('tile-hero-sub');
+  el.tileAchievementsSub = document.getElementById('tile-achievements-sub');
+  el.fighterName = document.getElementById('fighter-name');
+  el.renameButton = document.getElementById('btn-rename');
   el.tileHero = document.getElementById('tile-hero');
   el.tileSkills = document.getElementById('tile-skills');
   el.tileMap = document.getElementById('tile-map');

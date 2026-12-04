@@ -188,6 +188,7 @@ function attemptRespec(hooks) {
       el.respecButton.classList.remove('armed');
       renderSkillTree();
     }, 4000);
+    renderSkillTree();
     return;
   }
   clearTimeout(respecArmTimer);
@@ -236,6 +237,10 @@ let skillDrag = null;
 let skillTreeBuilt = false;
 
 let suppressSkillClick = false;
+
+// Pixel je Baum-Einheit: Das Quadrat der Ansicht passt sich in die kürzere
+// Seite ein und sitzt mittig — die längere zeigt mehr vom Baum.
+const skillScale = (rect, w = skillView.w) => Math.min(rect.width, rect.height) / w;
 
 function applySkillView() {
   el.skillTree.setAttribute('viewBox', `${skillView.x} ${skillView.y} ${skillView.w} ${skillView.w}`);
@@ -339,19 +344,19 @@ export function bindSkillTreeEvents(hooks) {
 
     const rect = el.skillTree.getBoundingClientRect();
 
-    const fx = (e.clientX - rect.left) / rect.width;
+    const dx = e.clientX - rect.left - rect.width / 2;
 
-    const fy = (e.clientY - rect.top) / rect.height;
+    const dy = e.clientY - rect.top - rect.height / 2;
 
-    const worldX = skillView.x + fx * skillView.w;
+    const worldX = skillView.x + skillView.w / 2 + dx / skillScale(rect);
 
-    const worldY = skillView.y + fy * skillView.w;
+    const worldY = skillView.y + skillView.w / 2 + dy / skillScale(rect);
 
     const newW = Math.max(SKILL_VIEW_MIN, Math.min(SKILL_VIEW_MAX, skillView.w * factor));
 
-    skillView.x = worldX - fx * newW;
+    skillView.x = worldX - dx / skillScale(rect, newW) - newW / 2;
 
-    skillView.y = worldY - fy * newW;
+    skillView.y = worldY - dy / skillScale(rect, newW) - newW / 2;
 
     skillView.w = newW;
 
@@ -381,9 +386,9 @@ export function bindSkillTreeEvents(hooks) {
 
     const rect = el.skillTree.getBoundingClientRect();
 
-    const dx = ((e.clientX - skillDrag.px) / rect.width) * skillView.w;
+    const dx = (e.clientX - skillDrag.px) / skillScale(rect);
 
-    const dy = ((e.clientY - skillDrag.py) / rect.height) * skillView.w;
+    const dy = (e.clientY - skillDrag.py) / skillScale(rect);
 
     if (Math.abs(e.clientX - skillDrag.px) + Math.abs(e.clientY - skillDrag.py) > 5) skillDrag.moved = true;
 
@@ -400,6 +405,14 @@ export function bindSkillTreeEvents(hooks) {
   el.skillTree.addEventListener('pointerup', () => {
 
     suppressSkillClick = skillDrag?.moved ?? false;
+
+    skillDrag = null;
+
+    el.skillTree.classList.remove('dragging');
+
+  });
+
+  el.skillTree.addEventListener('pointercancel', () => {
 
     skillDrag = null;
 

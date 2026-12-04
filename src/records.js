@@ -13,6 +13,7 @@ import { toast } from './feedback.js';
 import { spriteSvgFor } from './sprites.js';
 import { save } from './saveio.js';
 import { use } from './bus.js';
+import { syncRows } from './domfx.js';
 
 // Die Statistik: Spielzeit, Tode, Beute je Seltenheit — die Zähler aus dem
 // Spielstand bekommen ihr Gesicht. Rendert nur, wenn die Optionen offen sind
@@ -42,10 +43,10 @@ function renderStats() {
 // eigener Reiter neben der Errungenschaften-Liste.
 function renderRuhmShop() {
   if (!el.sceneAchievements || el.sceneAchievements.hidden || el.ruhmPage.hidden) return;
-  el.ruhmShop.replaceChildren();
+  const rows = [];
   const head = document.createElement('h3');
   head.textContent = t('Ruhm-Laden');
-  el.ruhmShop.appendChild(head);
+  rows.push(head);
   const available = ruhmAvailable(state);
   for (const [kind, def] of Object.entries(RUHM_SHOP)) {
     const level = state.shopPurchases[kind] ?? 0;
@@ -72,8 +73,9 @@ function renderRuhmShop() {
       buy.disabled = available < cost;
     }
     row.append(who, text, buy);
-    el.ruhmShop.appendChild(row);
+    rows.push(row);
   }
+  syncRows(el.ruhmShop, rows);
 }
 
 function buyRuhmUpgrade(kind) {
@@ -98,8 +100,7 @@ function renderBestiary() {
   const killsOf = (name) => state.bestiary[name] ?? 0;
   const types = [['normal', 'Normal'], ['elite', 'Elite'], ['boss', 'Boss']];
   let known = 0;
-  el.bestiarySummary.textContent = t('Erlege Kreaturen, um ihre Einträge zu entschleiern.');
-  el.bestiaryList.replaceChildren();
+  const rows = [];
   const entry = (name, kind, zoneName, continentKey) => {
     const kills = killsOf(name);
     if (kills > 0) known += 1;
@@ -114,19 +115,19 @@ function renderBestiary() {
     body.className = 'chronicle-entry-body';
     const who = document.createElement('div');
     who.className = 'chronicle-who';
-    who.textContent = (kills > 0 ? '' : '??? ') + lname(name) + (kind === 'boss' ? ` — ${t('Boss')}` : kind === 'elite' ? ` — ${t('Elite')}` : '');
+    who.textContent = (kills > 0 ? lname(name) : '???') + (kind === 'boss' ? ` — ${t('Boss')}` : kind === 'elite' ? ` — ${t('Elite')}` : '');
     if (kind === 'boss') who.style.color = '#c1663a';
     const text = document.createElement('div');
     text.className = 'chronicle-text';
     text.textContent = kills > 0 ? t('{zone} · {n} erlegt', { zone: zoneName, n: formatNum(kills) }) : t('{zone} · Noch nie erlegt.', { zone: zoneName });
     body.append(who, text);
     row.append(icon, body);
-    el.bestiaryList.appendChild(row);
+    rows.push(row);
   };
   for (const [ci, continent] of CONTINENTS.entries()) {
     const head = document.createElement('h3');
     head.textContent = lname(continent.name);
-    el.bestiaryList.appendChild(head);
+    rows.push(head);
     const key = continentKeyOf(ci * 10);
     for (let z = ci * 10; z < ci * 10 + 10; z += 1) {
       for (const [kind] of types) {
@@ -136,13 +137,14 @@ function renderBestiary() {
   }
   const head = document.createElement('h3');
   head.textContent = lname('Die Tiefen');
-  el.bestiaryList.appendChild(head);
+  rows.push(head);
   for (const [kind, label] of types) {
     const labelMap = { normal: 'Normal', elite: 'Elite', boss: 'Boss' };
     for (const name of DEPTH_ENEMY_NAMES[kind]) {
       entry(name, kind, `${t('Aschentiefe')} · ${t(labelMap[kind])}`, 'tiefen');
     }
   }
+  syncRows(el.bestiaryList, rows);
   el.bestiarySummary.textContent = t('{known} von {total} Kreaturen erlegt.', {
     known,
     total: ZONE_ENEMIES.length * 3 + DEPTH_ENEMY_NAMES.normal.length + DEPTH_ENEMY_NAMES.elite.length + DEPTH_ENEMY_NAMES.boss.length,
@@ -162,7 +164,7 @@ function renderAchievements() {
     + (pendingIds.length ? t(' · {n} bereit zum Abholen', { n: pendingIds.length }) : '')
     + t(' · Ruhm: {a} verfügbar ({b} verdient)', { a: formatNum(ruhmAvailable(state)), b: formatNum(ruhmEarned(state)) });
   if (el.achievementsPage.hidden) return;
-  el.achievementsList.replaceChildren();
+  const rows = [];
   for (const achievement of ACHIEVEMENTS) {
     const done = earned.has(achievement.id);
     const ready = pendingSet.has(achievement.id);
@@ -192,8 +194,9 @@ function renderAchievements() {
     } else {
       row.append(who, text);
     }
-    el.achievementsList.appendChild(row);
+    rows.push(row);
   }
+  syncRows(el.achievementsList, rows);
 }
 
 export { renderStats, renderBestiary, renderAchievements, renderRuhmShop, buyRuhmUpgrade };

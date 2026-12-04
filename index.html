@@ -62,7 +62,7 @@
       <div id="hub-tiles">
         <button class="tile" id="tile-hero">
           <span class="tile-name" data-i18n>Held</span>
-          <span class="tile-sub" data-i18n>Der Erweckte</span>
+          <span class="tile-sub" id="tile-hero-sub">Der Erweckte</span>
         </button>
         <button class="tile" id="tile-skills" hidden>
           <span class="tile-name" data-i18n>Fertigkeiten</span>
@@ -94,7 +94,7 @@
           </button>
           <button class="annal" id="tile-achievements">
             <span class="annal-name" data-i18n>Errungenschaften</span>
-            <span class="annal-sub" data-i18n>Ruhm wird gezählt</span>
+            <span class="annal-sub" id="tile-achievements-sub">Ruhm wird gezählt</span>
           </button>
           <button class="annal" id="tile-chronik">
             <span class="annal-name" data-i18n>Chronik</span>
@@ -145,7 +145,7 @@
             <div class="has-tooltip">
               <dt data-i18n>Kritische Chance</dt><dd id="hero-modal-crit">5 %</dd>
               <button class="stat-plus" data-stat="crit" hidden aria-label="Kritchance erhöhen" data-i18n-aria="Kritchance erhöhen">+</button>
-              <div class="tooltip" data-i18n>Chance, einen Schlag für doppelten Schaden zu treffen. Ein Punkt: +1 %.</div>
+              <div class="tooltip" data-i18n>Chance auf einen kritischen Treffer, höchstens 75 %. Ein Punkt: +1 %.</div>
             </div>
             <div class="has-tooltip">
               <dt data-i18n>Kritischer Schaden</dt><dd id="hero-modal-critdmg">200 %</dd>
@@ -296,6 +296,10 @@
             </select>
           </label>
           <div class="option-row">
+            <span class="option-label"><span data-i18n>Name des Helden</span><span class="option-desc" data-i18n>So erinnert sich die Asche an dich</span></span>
+            <button class="btn-small" id="btn-rename" data-i18n>Umbenennen</button>
+          </div>
+          <div class="option-row">
             <span class="option-label"><span data-i18n>Spielstand exportieren</span><span class="option-desc" data-i18n>Fortschritt als JSON-Datei sichern</span></span>
             <button class="btn-small" id="btn-export-save" data-i18n>Exportieren</button>
           </div>
@@ -320,7 +324,7 @@
                 <div><dt data-i18n>Erlegte Kreaturen</dt><dd id="stats-kills">0</dd></div>
                 <div><dt data-i18n>Tode</dt><dd id="stats-deaths">0</dd></div>
                 <div><dt data-i18n>Befreite Gebiete</dt><dd id="stats-cleared">0 von 50</dd></div>
-                <div><dt data-i18n>Höchst errungenes Gebiet</dt><dd id="stats-depth">—</dd></div>
+                <div><dt data-i18n>Höchstes errungenes Gebiet</dt><dd id="stats-depth">—</dd></div>
                 <div><dt data-i18n>Asche</dt><dd id="stats-ash">0</dd></div>
               </dl>
             </div>
@@ -328,7 +332,6 @@
               <dl class="stat-list" id="stats-drops"></dl>
             </div>
           </div>
-          <p class="tagline" data-i18n>Die Asche zählt. Sie vergisst nicht.</p>
         </div>
       </div>
       <p class="tagline" data-i18n>Wer die Asche formt, formt sich selbst.</p>
@@ -432,7 +435,7 @@
         <div class="fighter" id="hero-fighter">
           <div class="figure" id="hero-figure"></div>
           <div class="fighter-level" id="hero-level">—</div>
-          <div class="fighter-name" data-i18n>Der Erweckte</div>
+          <div class="fighter-name" id="fighter-name">Der Erweckte</div>
           <div class="hp-bar hero-hp-bar"><div class="hp-ghost" id="hero-hp-ghost"></div><div class="hp-fill hero-fill" id="hero-hp"></div><div class="bar-value" id="hero-hp-text">—</div></div>
           <div class="xp-bar" id="hero-xp-bar"><div class="xp-fill" id="hero-xp-fill"></div><div class="bar-value" id="hero-xp-text"></div></div>
         </div>
