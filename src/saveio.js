@@ -25,7 +25,7 @@ const BACKUP_MIN_GAP_MS = 10 * 60 * 1000;
 const SAVE_VALUE_CEILING = 1e15;
 const SAVE_LEVEL_CEILING = 100000;
 
-// True zwischen „Spielstand zurücksetzen" und dem Reload: in diesem Fenster
+// True zwischen „Spielstand zurücksetzen" oder Import und dem Reload: in diesem Fenster
 // darf kein save() den alten Zustand zurück ins localStorage schreiben.
 let saveSuppressed = false;
 
@@ -392,6 +392,7 @@ async function importSave() {
   // stehen — ein Reload würde dem Spieler sonst einen Import vorgaukeln,
   // der nicht stattfand.
   if (!writeStorage(SAVE_KEY, JSON.stringify(data))) return;
+  suppressSave();
   location.reload();
 }
 

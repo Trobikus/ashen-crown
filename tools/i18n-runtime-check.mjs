@@ -308,10 +308,19 @@ S.state.zoneKills = 30;
 S.state.bestiary = {}; // Erstkill-Toast mit Gegnernamen mittesten
 BUS.use('heroHp').set(500);
 element('btn-descend').click(); // descend → beginCombat → Boss-Spawn
-await new Promise((r) => setTimeout(r, 2600)); // Boss-Kill (1 Treffer) + Overlay
-await new Promise((r) => setTimeout(r, 1500)); // Auto-Tür: Eintritt ins nächste Gebiet heilt voll
-BUS.use('heroHp').set(1); // erst NACH der Auto-Tür-Heilung — sonst heilt sie den Helden wieder voll
-await new Promise((r) => setTimeout(r, 9000)); // Gegner-Schlag → Tod → Rückkehr zum Schrein
+// Overlays halten den Kampf an: wegklicken, bis der erwartete Zustand eintritt.
+const fightUntil = async (done, step = () => {}) => {
+  for (let i = 0; i < 400 && !done(); i += 1) {
+    element('overlay').click();
+    step();
+    await new Promise((r) => setTimeout(r, 50));
+  }
+};
+await fightUntil(() => S.state.zone === 1); // Boss-Kill + Auto-Tür (heilt voll)
+const deathsBefore = S.state.deaths;
+await fightUntil(() => S.state.deaths > deathsBefore, () => BUS.use('heroHp').set(1)); // Gegner-Schlag → Tod
+element('overlay').click(); // Todes-Overlay → Rückkehr zum Schrein
+assert(!element('hub').hidden, 'Klick aufs Todes-Overlay führt zum Schrein');
 
 // ——— Auswertung: jeder gesammelte Text muss deutschfrei sein ———
 const stripTags = (v) => String(v).replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/g, ' ');

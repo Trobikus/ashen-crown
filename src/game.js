@@ -43,7 +43,7 @@ import { spriteSvgFor, archetypeOf } from './sprites.js';
 
 import { flash, pulseClass, setText, setWidth, setHidden, setHpBar, spawnDamageFloat, spawnHealFloat, spawnMissFloat, spawnSlash, spawnImpact, flashButton, refreshArenaParticles, CONTINENT_FIGURE_CLASSES } from './domfx.js';
 
-import { showOverlay, hideOverlay, showDismissibleOverlay, dismissOverlay, cancelScene, clearSceneTimer, scheduleScene } from './overlay.js';
+import { showOverlay, hideOverlay, showDismissibleOverlay, dismissOverlay, cancelScene, clearSceneTimer } from './overlay.js';
 
 import { save, purgeSaves, loadSave, consumeSaveNotice, exportSave, importSave } from './saveio.js';
 
@@ -70,6 +70,8 @@ let heroAttackProgress = 0;
 let enemyAttackProgress = 0;
 
 let autoDoorTimer = null;
+
+let respawnTimer = null;
 
 let hasSave = false;
 
@@ -102,9 +104,9 @@ const typeLabelOf = (type) => t(type === 'boss' ? 'Boss' : type === 'elite' ? 'E
 // Anzeigename eines Gegners: Bestiarium-Namen übersetzt lname(); der Nachhall
 // ist ein zusammengesetzter Satz mit Spielernamen — der fällt durch lname
 // hindurch und wird darum hier als eigener Schlüssel gebaut (Player-Namen
-// sind Freitext: vor der Interpolation escapen).
+// sind Freitext: Wer das Ergebnis in innerHTML setzt, muss es escapen).
 const enemyDisplayName = (e) => (e.type === 'echo'
-  ? t('Nachhall von {name}', { name: escapeHtml(e.echoHero ?? '') })
+  ? t('Nachhall von {name}', { name: e.echoHero ?? '' })
   : lname(e.name));
 
 // Gedächtnis der Ausrüstung füttern: Alle getragenen Stücke buchen den Kill
@@ -177,6 +179,7 @@ function setEnemyFigure(zoneIndex, name, enemyType) {
 }
 
 function spawnEnemy() {
+  clearTimeout(respawnTimer);
   // Der Nachhall hat Vorrang vor allem anderen: Er STEHT in seiner Zone,
   // sobald die Manifestations-Schwelle erreicht ist — bis er gebrochen ist.
   if (echoManifests(state)) {
@@ -235,7 +238,7 @@ function spawnEcho() {
   el.enemyProfile.classList.remove('enraged-label');
   enemyAttackProgress = 0;
   sfx.boss();
-  hintOnce('hint-echo', t('Die Asche gestaltet sich: Der Nachhall von {name} tritt dir entgegen — mit allem, was du einst warst. Er verteidigt diese Zone, bis du ihn brichst.', { name: escapeHtml(echo.name) }), { duration: 5600 });
+  hintOnce('hint-echo', t('Die Asche gestaltet sich: Der Nachhall von {name} tritt dir entgegen — mit allem, was du einst warst. Er verteidigt diese Zone, bis du ihn brichst.', { name: echo.name }), { duration: 5600 });
   render();
 }
 
@@ -437,7 +440,7 @@ function killEnemy() {
   }
   enemy = null;
   save();
-  setTimeout(spawnEnemy, 600);
+  respawnTimer = setTimeout(spawnEnemy, 600);
   render();
 }
 
@@ -473,7 +476,7 @@ function killEcho() {
   );
   enemy = null;
   save();
-  setTimeout(spawnEnemy, 900);
+  respawnTimer = setTimeout(spawnEnemy, 900);
   render();
 }
 
@@ -514,6 +517,8 @@ function heroAttack() {
 
 function enemyAttack() {
   // Der Schwung passiert immer — auch ein Fehlschlag war ein Angriff.
+  // Im selben Takt getroffen: Der Angriff löst das Zurückweichen ab.
+  el.enemyFigure.classList.remove('recoil');
   pulseClass(el.enemyFigure, 'lunge');
   spawnSlash(el.enemyFighter, -1);
   if (enemy.type === 'boss' && settings.screenshake) pulseClass(el.arena, 'shake-strong');
@@ -549,7 +554,7 @@ function takeDeathToll() {
 }
 
 function die() {
-  // Aufwachen mit einem Viertel statt 0 — der sofortige Rückkehr-Versuch ist
+  // Aufwachen mit einem Anteil statt 0 — der sofortige Rückkehr-Versuch ist
   // angeschlagen, aber nicht tot; das Warten am Schrein behält seinen Wert.
   // Aschewille hebt den Anteil an.
   heroHp = Math.round(heroMaxHp() * deathReviveShare());
@@ -569,18 +574,17 @@ function die() {
   // Todesrückblick: Wer nicht versteht, warum er starb, kann nicht dazulernen —
   // das Overlay nennt den Bezwinger und die eingesteckte Summe.
   const recap = enemy
-    ? t('<br><br>Gefallen gegen <strong>{name}</strong> (Lv {level}): {hits} Treffer, {damage} Schaden insgesamt.', { name: enemyDisplayName(enemy), level: enemy.level, hits: enemy.hitsOnHero, damage: formatNum(enemy.damageToHero) })
+    ? t('<br><br>Gefallen gegen <strong>{name}</strong> (Lv {level}): {hits} Treffer, {damage} Schaden insgesamt.', { name: escapeHtml(enemyDisplayName(enemy)), level: enemy.level, hits: enemy.hitsOnHero, damage: formatNum(enemy.damageToHero) })
     : '';
-  showOverlay(t('<strong>{name}</strong> ist gefallen — die Asche nimmt dich zurück{toll}. Am Schrein erwachst du mit einem Viertel deiner Lebenskraft.', {
+  const text = t('<strong>{name}</strong> ist gefallen — die Asche nimmt dich zurück{toll}. Am Schrein erwachst du mit {pct} % deiner Lebenskraft.', {
     name: escapeHtml(lname(state.heroName)),
     toll: toll > 0 ? t(', und ihren Zoll: {n} Asche', { n: formatNum(toll) }) : '',
-  }) + recap + wallHint, true);
+    pct: Math.round(deathReviveShare() * 100),
+  }) + recap + wallHint;
+  // Lesezeit nach Textlänge; ein Klick kehrt sofort zum Schrein zurück.
+  showDismissibleOverlay(text, Math.max(4000, text.length * 45), true, returnToHub);
   render();
   save();
-  scheduleScene(() => {
-    hideOverlay();
-    returnToHub();
-  }, 2000);
 }
 
 function enemyAttackInterval() {
@@ -600,14 +604,16 @@ function updateEnrage() {
 }
 
 function tick() {
-  if (paused || !enemy) return;
+  // Das Overlay deckt die Arena vollständig ab — dahinter ruht der Kampf.
+  if (paused || !enemy || el.overlay.classList.contains('show')) return;
   updateEnrage();
   setBossFight(enemy.type === 'boss' || enemy.type === 'echo');
   setLowHp(heroHp / heroMaxHp() <= 0.25);
   heroAttackProgress += TICK_MS * heroAttackSpeed();
   enemyAttackProgress += TICK_MS;
   if (heroAttackProgress >= ATTACK_INTERVAL_MS) {
-    heroAttackProgress = 0;
+    // Den Überschuss behalten — sonst wirkt Angriffstempo nur in Tick-Stufen.
+    heroAttackProgress -= ATTACK_INTERVAL_MS;
     heroAttack();
   }
   if (enemy && enemyAttackProgress >= enemyAttackInterval()) {
@@ -674,7 +680,7 @@ function renderEnemyTooltip() {
   if (signatur === tooltipSignatur) return;
   tooltipSignatur = signatur;
   el.enemyTooltip.innerHTML = `
-    <div class="tt-name">${enemyDisplayName(enemy)}</div>
+    <div class="tt-name">${escapeHtml(enemyDisplayName(enemy))}</div>
     <div class="tt-rarity">${typeLabelOf(enemy.type)} · Lv ${enemy.level}</div>
     <div class="tt-stat">${t('Schlag: bis zu {n} Schaden', { n: formatNum(enemy.damage) })}</div>
     <div class="tt-stat">${t('Angriffstempo: {s} / s', { s: speed })}</div>
@@ -937,6 +943,7 @@ function askHeroName() {
   const input = document.getElementById('hero-name-input');
   const confirm = () => {
     state.heroName = (input.value || '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Held';
+    state.hints['hint-intro'] = true;
     save();
     hideOverlay();
     showDismissibleOverlay(t('So sei gegrüßt, <strong>{name}</strong> — die Asche erinnert sich an dich.', { name: escapeHtml(lname(state.heroName)) }), 4400, true);
@@ -967,13 +974,14 @@ function showVictory() {
   el.victoryKills.textContent = formatNum(state.kills);
   el.victoryLevel.textContent = formatNum(state.level);
   el.victoryAsh.textContent = formatNum(state.ash);
-  setText(el.victoryHeroName, t('{name} trägt die Krone.', { name: escapeHtml(lname(state.heroName)) }));
+  setText(el.victoryHeroName, t('{name} trägt die Krone.', { name: lname(state.heroName) }));
   showScreen(el.sceneVictory);
   // Kronen-Settle: Der Titel senkt sich einmal glühend auf den Sieg-Screen.
   pulseClass(el.sceneVictory.querySelector('h2'), 'crown-settle', 1600);
 }
 
 function returnToHub() {
+  clearTimeout(respawnTimer);
   if (autoDoorTimer) {
     // Das Feld verlassen bricht den Auto-Tür-Lauf ab — kein Weitergehen aus dem Hub.
     clearTimeout(autoDoorTimer);
@@ -1262,7 +1270,10 @@ export function startGame() {
   render();
   if (!visited) {
     visited = true;
-    if (!hasSave) {
+    // Der 3-Sekunden-Tick speichert schon während des Intros — ob es noch
+    // aussteht, entscheidet darum der unberührte Held, nicht der Spielstand.
+    const unborn = !state.hints['hint-intro'] && state.heroName === 'Held' && state.kills === 0 && state.prestigeRuns === 0;
+    if (!hasSave || unborn) {
       paused = true;
       playIntro();
     } else {

@@ -223,7 +223,7 @@ export const EN_UI = {
   'Tiefenrelikt — Inventar voll: +{n} Asche': 'Depth relic — inventory full: +{n} ash',
   '<br><br>Tiefenrelikt erbeutet — das Inventar war voll: +{n} Asche.': '<br><br>Depth relic looted — the inventory was full: +{n} ash.',
   'Tiefenrelikt': 'Depth Relic',
-  '<strong>{name}</strong> ist gefallen — die Asche nimmt dich zurück{toll}. Am Schrein erwachst du mit einem Viertel deiner Lebenskraft.': '<strong>{name}</strong> has fallen — the ash takes you back{toll}. At the shrine you awaken with a quarter of your health.',
+  '<strong>{name}</strong> ist gefallen — die Asche nimmt dich zurück{toll}. Am Schrein erwachst du mit {pct} % deiner Lebenskraft.': '<strong>{name}</strong> has fallen — the ash takes you back{toll}. At the shrine you awaken with {pct}% of your health.',
   ', und ihren Zoll: {n} Asche': ', and its toll: {n} ash',
   '<br><br>Gefallen gegen <strong>{name}</strong> (Lv {level}): {hits} Treffer, {damage} Schaden insgesamt.': '<br><br>Fallen against <strong>{name}</strong> (Lv {level}): {hits} hits, {damage} damage in total.',
   '<br><br>Wand erreicht: In diesem Gebiet wartet jetzt nur noch der Boss. Reise über die Gebiete zurück — erneutes Betreten setzt das Zählwerk zurück und stellt sichere Gegner zum Farmen. Komm stärker zurück.': '<br><br>Wall reached: from now on only the boss waits in this area. Travel back via the areas — re-entering resets the counter and provides safe enemies to farm. Come back stronger.',

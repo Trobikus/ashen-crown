@@ -21,8 +21,10 @@ function pulseClass(element, cls, ms = 260) {
   element.classList.remove(cls);
   if (liefNoch) void element.offsetWidth;
   element.classList.add(cls);
-  clearTimeout(element.__pulseTimer);
-  element.__pulseTimer = setTimeout(() => element.classList.remove(cls), ms);
+  // Je Klasse ein eigener Timer — sonst bliebe eine überholte Klasse hängen.
+  const timers = (element.__pulseTimers ??= {});
+  clearTimeout(timers[cls]);
+  timers[cls] = setTimeout(() => element.classList.remove(cls), ms);
 }
 
 // Differenzielle Schreibvorgänge: Identische Werte nicht erneut in den DOM

@@ -21,6 +21,11 @@ export function initUpdater() {
 async function runUpdate(tauri) {
   const update = await tauri.updater.check();
   if (!update) return;
+  // Schon gestartet, während die Prüfung lief: kein Banner, kein Download.
+  if (suppressed) {
+    update.close();
+    return;
+  }
 
   const text = document.getElementById('update-text');
   const bar = document.getElementById('update-bar');

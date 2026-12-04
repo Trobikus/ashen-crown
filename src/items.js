@@ -444,7 +444,7 @@ function equipBest() {
     const wornIds = new Set(worn.map((item) => item.id));
     const headroom = critChanceHeadroom(slots);
     const pool = [...candidates, ...worn].sort((a, b) =>
-      itemScore(b, headroom) - itemScore(a, headroom) || (wornIds.has(a) ? -1 : wornIds.has(b) ? 1 : 0));
+      itemScore(b, headroom) - itemScore(a, headroom) || (wornIds.has(b.id) - wornIds.has(a.id)));
     const best = pool.slice(0, slots.length);
     const same = best.length === worn.length && best.every((item) => wornIds.has(item.id));
     if (same) continue;
