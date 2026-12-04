@@ -4,10 +4,21 @@
 import { readStorage, writeStorage } from './storage.js';
 
 export const PATCH_NOTES = {
-  version: '0.22.2',
-  date: '28.11.2026',
-  headline: 'Endgame — Ausrüstung wächst mit den Tiefen',
+  version: '0.22.3',
+  date: '04.12.2026',
+  headline: 'Feinschliff — Kampf, Meldungen und Spielstände',
   sections: [
+    {
+      heading: '0.22.3 — Fehlerbehebungen',
+      items: [
+        'Fix: Angriffstempo zählt jetzt mit jedem Prozent. Zuvor wirkte es im Kampf nur in groben Stufen — kleine Boni verpufften.',
+        'Fix: Meldungen erscheinen auf allen Seiten, nicht mehr nur im Kampf — auch „Inventar voll“, erfüllte Errungenschaften und Warnungen zum Spielstand.',
+        'Fix: Solange ein Text das Bild verdeckt, ruht der Kampf. Der Todesbildschirm bleibt lange genug zum Lesen stehen, schließt auf Klick und nennt die tatsächliche Lebenskraft beim Erwachen.',
+        'Fix: „Bestes anlegen“ behält bei gleichwertigen Stücken das getragene — samt Gedächtnis. Eliten zeigen wieder ihre Angriffs- und Trefferanimation, und am Schrein erscheint kein Gegner mehr.',
+        'Fix: Wer das Spiel während des Intros neu lädt, bekommt Intro und Namenswahl erneut. Namen mit Sonderzeichen werden überall richtig angezeigt.',
+        'Fix: Ein importierter Spielstand kann vor dem Neuladen nicht mehr überschrieben werden. In der Desktop-App lädt kein Update mehr im Hintergrund, wenn das Spiel schon während der Update-Prüfung gestartet wurde.',
+      ],
+    },
     {
       heading: '0.22.2 — Endgame-Ausrüstung und Balance',
       items: [

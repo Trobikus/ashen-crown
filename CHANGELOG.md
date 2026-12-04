@@ -4,6 +4,24 @@ Alle nennenswerten Änderungen an Ashen Crown werden hier dokumentiert.
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/);
 Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.22.3] — 2026-12-04
+
+### Behoben
+- Angriffstempo wirkt im Kampf mit jedem Prozent statt nur in Tick-Stufen.
+- Meldungen sind auf allen Seiten sichtbar, nicht mehr nur im Kampf.
+- Der Kampf ruht, solange ein Vollbildtext die Arena verdeckt.
+- Der Todesbildschirm bleibt je nach Textlänge stehen, schließt auf Klick und
+  nennt den tatsächlichen Anteil der Lebenskraft (Aschewille eingerechnet).
+- „Bestes anlegen“ behält bei Punktgleichstand das getragene Stück.
+- Eliten zeigen wieder Angriffs- und Trefferanimation.
+- Nach der Rückkehr zum Schrein erscheint kein Gegner mehr.
+- Intro und Namenswahl gehen beim Neuladen während des Intros nicht verloren.
+- Heldennamen mit Sonderzeichen werden richtig angezeigt.
+- Ein Import kann vor dem Neuladen nicht mehr vom Autospeichern überschrieben
+  werden.
+- Desktop: Kein Update-Download im Hintergrund, wenn das Spiel schon während der
+  Update-Prüfung gestartet wurde.
+
 ## [0.22.2] — 2026-11-28
 
 ### Verbessert
