@@ -369,8 +369,8 @@ export const EN_UI = {
   ', {n} {word}': ', {n} {word}',
   'Beutestück gefunden': 'piece of loot found',
   'Beutestücke gefunden': 'pieces of loot found',
-  ' — gefallen. Die Asche nahm {n} Asche.': ' — fallen. The ash took {n} ash.',
-  '. Ein Boss versperrt den Weg.': '. A boss blocks the way.',
+  ' Dabei {n}-mal gefallen und am Schrein erholt — Todeszoll: {ash} Asche.': ' Fell {n}× along the way and recovered at the shrine — death toll: {ash} ash.',
+  ' Zuletzt zurückgezogen nach {name}.': ' Last retreat: {name}.',
   '. Ein Boss versperrte den Weg — ausgewichen auf {name} und weitergefarmt.': '. A boss blocked the way — diverted to {name} and kept farming.',
 
   // ——— Speicher-Subsystem ———

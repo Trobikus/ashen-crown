@@ -523,6 +523,10 @@ const DEATH_ASH_PENALTY = 0.15;
 // Lebenskraft — angeschlagen, aber nicht im Sekundentod-Loop.
 const DEATH_REVIVE_SHARE = 0.25;
 
+// Rückzug: Schafft der Held zwischen zwei Toden weniger Siege, ist das Gebiet
+// zu hart — er weicht eins zurück.
+const RETREAT_MIN_KILLS = 10;
+
 // Loot à la Diablo: Seltenheit kauft Affixplätze (0/1/2/3/4) — der
 // Seltenheits-Multiplikator auf den Hauptwert bleibt der obendrauf gezahlte
 // Zins. Legendär krönt das Ganze mit der Meisterschaft (Legendary Power).
@@ -1380,7 +1384,7 @@ export {
 
   itemStats, itemScore, itemStatsText, itemIlvl, itemStatRanges, rollRangesVisible, setRollRanges, normalizeItem, sanitizeItem, asCount, itemNameOf,
 
-  DEATH_ASH_PENALTY, DEATH_REVIVE_SHARE, ENRAGE_THRESHOLD, ENRAGE_INTERVAL_MULT, HUB_REGEN_PER_SECOND,
+  DEATH_ASH_PENALTY, DEATH_REVIVE_SHARE, RETREAT_MIN_KILLS, ENRAGE_THRESHOLD, ENRAGE_INTERVAL_MULT, HUB_REGEN_PER_SECOND,
 
   AFFIX_COUNTS, AFFIX_RANGES, AFFIX_POOLS, BASE_TIERS, LIFELEECH_CHANCE_BY_RARITY, LIFELEECH_PCT_BY_RARITY, LIFELEECH_FLAT_BY_RARITY,
 

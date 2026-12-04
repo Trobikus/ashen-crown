@@ -1270,7 +1270,7 @@ export function startGame() {
       if (notice) showDismissibleOverlay(notice, 5000);
       else {
         const summary = consumeOfflineSummary();
-        if (summary && settings.offlineSummary) showDismissibleOverlay(summary, 4500);
+        if (summary && settings.offlineSummary) showDismissibleOverlay(summary, Math.max(4500, summary.length * 45));
       }
     }
   }

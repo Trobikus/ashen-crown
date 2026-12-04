@@ -279,6 +279,8 @@ st.inField = true;
 st.zone = 40; // tiefe Zone gegen Schaden 1: Der nächste Kampf dauert Jahrzehnte
 st.zoneKills = 0;
 st.damage = 1;
+st.maxHp = 1e15; // überlebt die 31 s
+st.hp = 1e15;
 st.lastSeen = Date.now() - (D.OFFLINE_MIN_GAP_MS + 1000); // 31 s offline — zu kurz für den Kill
 mainSaveWrites.length = 0;
 OFF.applyOfflineProgress();
@@ -305,6 +307,29 @@ assert(rich?.inField === false && (rich?.kills ?? 0) > killsBefore, `killbarer F
 assert(mainSaveWrites.length === 2 && mainSaveWrites[0].kills === killsBefore && mainSaveWrites[1].kills > killsBefore, 'Crash-Checkpoint verhindert erneute Gutschrift derselben Offline-Zeit');
 assert(typeof OFF.consumeOfflineSummary() === 'string', 'killbarer Fall: Zusammenfassung steht bereit');
 st.inField = false;
+st.damage = 2;
+
+// ——— Offline-Tode: Rast, Rückzug, ein Zoll, ein gezählter Tod ———
+let tolls = 0;
+BUS.provide('takeDeathToll', () => { tolls += 1; return 7; });
+const offlineRun = (over, hours = 8) => {
+  Object.assign(st, { kills: 0, deaths: 0, zoneKills: 0, level: 1, xp: 0, inventory: [], overflow: [], echo: null, ...over });
+  for (const slot of D.GEAR_SLOTS) st.equipment[slot.key] = null;
+  st.hp = STATS.heroMaxHp();
+  st.inField = true;
+  st.lastSeen = Date.now() - hours * 3600000;
+  tolls = 0;
+  OFF.applyOfflineProgress();
+  return OFF.consumeOfflineSummary();
+};
+let story = offlineRun({ zone: 12, cleared: 13, damage: 40, maxHp: 400 });
+assert(st.zone < 12 && st.kills > 100, `zu hartes Gebiet: Rückzug und weiterkämpfen (Gebiet ${st.zone + 1}, ${st.kills} Siege)`);
+assert(tolls === 1 && st.deaths === 1, `viele Offline-Tode: ein Zoll, ein gezählter Tod (${tolls}/${st.deaths})`);
+assert(story.includes('gefallen') && story.includes('zurückgezogen'), 'Zusammenfassung nennt Tode und Rückzug');
+offlineRun({ zone: 0, cleared: 0, damage: 2, maxHp: 35 });
+assert(st.zone === 0 && st.kills > 30, `frischer Held: kein Stillstand am ersten Boss (${st.kills} Siege)`);
+assert(st.hp > 0 && st.hp <= STATS.heroMaxHp(), 'Lebenskraft nach Offline-Toden im gültigen Bereich');
+BUS.provide('takeDeathToll', () => 0);
 st.damage = 2;
 
 // ——— Schrein heilt auch bei geschlossenem Spiel ———
