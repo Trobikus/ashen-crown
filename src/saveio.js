@@ -189,7 +189,12 @@ function prepareSave(data) {
   data.comeback = comeback && [comeback.zone, comeback.zoneKills, comeback.level].every((n) => Number.isInteger(n) && n >= 0) && comeback.zone <= data.cleared
     ? { zone: comeback.zone, zoneKills: Math.min(comeback.zoneKills, BOSS_AFTER_KILLS), level: comeback.level }
     : null;
-  // Vor v10 zählte die Verstärkung in einer anderen Skala.
+  // Vor v10 zählten Verstärkung, Statpunkte und Runen in einer anderen Skala:
+  // Alles bleibt verteilt, einmal umverteilen ist dafür frei.
+  data.freeRespecs = {
+    stats: savedVersion < 10 || data.freeRespecs?.stats === true,
+    skills: savedVersion < 10 || data.freeRespecs?.skills === true,
+  };
   if (savedVersion < 10) {
     for (const item of [...Object.values(data.equipment), ...data.inventory, ...data.overflow]) convertEnhance(item);
   }

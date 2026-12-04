@@ -4,7 +4,7 @@
 // verlangen deine Anwesenheit); nach einem Tod heilt er am Schrein voll und
 // kämpft weiter — die Rast geht von der Offline-Zeit ab.
 import { state, settings, offlineCapMs, ashGainFactor, deathReviveShare, hubRegenFactor, addAsh } from './state.js';
-import { ATTACK_INTERVAL_MS, ENEMY_RESPAWN_S, HUB_REGEN_PER_SECOND, RETREAT_MIN_KILLS, OFFLINE_MIN_GAP_MS, ELITE_EVERY_KILLS, HERO_MISS_CHANCE, ENEMY_MISS_CHANCE, ARMOR_RESISTANCE, BOSS_AFTER_KILLS, GEAR_SLOTS, growMemory, enemyXpMultiplier, zoneDef, formatNum, formatDuration } from './data.js';
+import { ATTACK_INTERVAL_MS, ENEMY_RESPAWN_S, HUB_REGEN_PER_SECOND, RETREAT_MIN_KILLS, OFFLINE_MIN_GAP_MS, ELITE_EVERY_KILLS, HERO_MISS_CHANCE, ENEMY_MISS_CHANCE, armorReduction, BOSS_AFTER_KILLS, GEAR_SLOTS, growMemory, enemyXpMultiplier, zoneDef, formatNum, formatDuration } from './data.js';
 import { t, lname } from './i18n.js';
 import { scaledEnemy, statBonus, heroDamage, heroMaxHp, heroArmor, heroCritChance, heroAttackSpeed, critMultiplier, heroLifeleech, heroMemoryBonus } from './stats.js';
 import { archetypeOf } from './sprites.js';
@@ -81,7 +81,7 @@ function simulateKills(seconds, heroHpService) {
     // Erwartete Treffer: HERO_MISS_CHANCE der eigenen Schläge geht daneben.
     const fightS = Math.max(1, Math.ceil(def.hp / avgHit)) * (ATTACK_INTERVAL_MS / 1000) / speed / (1 - HERO_MISS_CHANCE);
     const swings = Math.max(0, Math.floor(fightS / (def.attackIntervalMs / 1000)) - 1);
-    const reduction = Math.min(0.5, heroArmor() / (heroArmor() + ARMOR_RESISTANCE * def.damage));
+    const reduction = armorReduction(heroArmor(), def.damage);
     const taken = Math.max(1, Math.round(def.damage * (1 - reduction)));
     const heroHits = Math.ceil(def.hp / avgHit) / (1 - HERO_MISS_CHANCE);
     const healed = Math.round(def.hp * pct / 100) + flat * heroHits;

@@ -54,6 +54,8 @@ const state = {
   statPoints: 0,
   armorBase: 0,
   critBonus: 0,
+  // Einmalige Gutschrift nach einer Umstellung der Werte (siehe saveio.js).
+  freeRespecs: { stats: false, skills: false },
   skillPoints: 0,
   skills: ['start'],
   inField: false,

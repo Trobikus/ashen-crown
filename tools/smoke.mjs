@@ -426,6 +426,15 @@ assert(st.level === 100000 && st.xp < D.xpNeeded(st.level), `Level und Rest-EP b
 assert(st.ash === 1e15 && st.damage === 1e15 && st.maxHp === 1e15, 'Kernwerte werden auf die Spielwert-Obergrenze geklemmt');
 assert(st.equipment.waffe.damage === 1e15 && st.equipment.waffe.critDmg === 1e15, 'Itemwerte werden auf die Spielwert-Obergrenze geklemmt');
 
+// Umstellung v10: Verteiltes bleibt, einmal umverteilen ist frei — nur für Altbestand.
+for (const [version, free] of [[9, true], [S.SAVE_VERSION, false]]) {
+  backing.set(S.SAVE_KEY, JSON.stringify({ saveVersion: version, level: 50, ash: 0, xp: 0, equipment: {}, damage: 42, maxHp: 235, armorBase: 10, critBonus: 8 }));
+  SV.loadSave();
+  assert(st.damage === 42 && st.critBonus === 8 && st.freeRespecs.stats === free && st.freeRespecs.skills === free && (T.respecCost() === 0) === free, `Spielstand v${version}: kostenlose Neuverteilung ${free ? 'gutgeschrieben' : 'nur einmal'}`);
+}
+assert(STATS.heroDamage() === Math.round(42 * 1.2) && STATS.heroMaxHp() === Math.round(235 * 1.2) && STATS.heroArmor() === 11 && STATS.heroCritChance() === 9, 'Statpunkte wirken flach und anteilig');
+assert(D.armorReduction(1e12, 1) === 0.75 && D.armorReduction(40, 1) === 0.5, 'Rüstung: schwindende Zuwächse bis 75 %');
+
 // Späte Tiefen: Elite-/Boss-Multiplikatoren und neue Gegenstände dürfen die
 // gemeinsame Werteobergrenze auch vor einem Save/Load nicht überschreiten.
 const finalDepthEnemies = D.enemyDef(D.MAX_ZONE);

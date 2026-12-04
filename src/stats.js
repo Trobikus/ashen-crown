@@ -1,4 +1,4 @@
-import { GEAR_SLOTS, enemyDef, BASE_CRIT_CHANCE, CRIT_MULTIPLIER, BASE_ATTACK_SPEED, ARMOR_RESISTANCE, ATTACK_INTERVAL_MS, CRIT_CHANCE_CAP, itemStats, profileOf, enemyLevelOf, memoryBonusOfItem } from './data.js';
+import { GEAR_SLOTS, enemyDef, BASE_CRIT_CHANCE, CRIT_MULTIPLIER, BASE_ATTACK_SPEED, ATTACK_INTERVAL_MS, CRIT_CHANCE_CAP, STAT_POINT, pointFactor, itemStats, profileOf, enemyLevelOf, memoryBonusOfItem } from './data.js';
 import { state, heroHpFactor, critDmgBonusPct } from './state.js';
 import { skillBonus } from './skilltree.js';
 import { legacyFactor } from './prestige.js';
@@ -53,6 +53,13 @@ export function heroMemoryBonus(family) {
   return total;
 }
 
+// Statpunkte und flache Runen zählen in derselben Währung (siehe STAT_POINT).
+const pointsIn = {
+  damage: () => state.damage - 2 + skillBonus('damage'),
+  hp: () => (state.maxHp - 35 + skillBonus('hp')) / STAT_POINT.hp,
+  armor: () => state.armorBase + skillBonus('armor'),
+};
+
 export function heroDamage() {
   let damage = state.damage * legacyBaseMult('damage');
   let pct = 0;
@@ -64,7 +71,7 @@ export function heroDamage() {
       pct += stats.damagePct;
     }
   }
-  return Math.round((damage + statBonus('damage')) * (1 + (statBonus('damagePct') + pct) / 100));
+  return Math.round((damage + statBonus('damage')) * (1 + (statBonus('damagePct') + pct) / 100) * pointFactor('damage', pointsIn.damage()));
 }
 
 export function heroMaxHp() {
@@ -78,7 +85,7 @@ export function heroMaxHp() {
       pct += stats.hpPct;
     }
   }
-  return Math.round((maxHp + statBonus('hp')) * (1 + (statBonus('hpPct') + pct) / 100) * heroHpFactor());
+  return Math.round((maxHp + statBonus('hp')) * (1 + (statBonus('hpPct') + pct) / 100) * pointFactor('hp', pointsIn.hp()) * heroHpFactor());
 }
 
 export function heroArmor() {
@@ -92,11 +99,11 @@ export function heroArmor() {
       pct += stats.armorPct;
     }
   }
-  return Math.round((armor + statBonus('armor')) * (1 + (statBonus('armorPct') + pct) / 100));
+  return Math.round((armor + statBonus('armor')) * (1 + (statBonus('armorPct') + pct) / 100) * pointFactor('armor', pointsIn.armor()));
 }
 
 export function heroCritChance() {
-  let crit = BASE_CRIT_CHANCE + state.critBonus;
+  let crit = BASE_CRIT_CHANCE + state.critBonus * STAT_POINT.crit;
   for (const slot of GEAR_SLOTS) {
     const item = state.equipment[slot.key];
     if (item) crit += itemStats(item).critChance;

@@ -19,6 +19,16 @@ Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
   Verstärken hebt das Stück um 30 % seines Grundwerts je Stufe; Ilvl und
   Seltenheit zählen mit. Boni aus alten Spielständen bleiben erhalten, nur die
   Stufe wird in die neue Skala umgerechnet.
+- **Statpunkte zählen bis zum Schluss**: Ein Punkt gibt zum festen Wert auch
+  +0,5 % Schaden oder Lebenskraft bzw. +1 % Rüstung auf den Gesamtwert. Flache
+  Runen wirken genauso. Ein Kritpunkt gibt jetzt +0,5 % Chance statt +1 %.
+- **Rüstung bleibt nützlich**: Sie fängt bis zu 75 % eines Schlags auf statt 50 %,
+  braucht dafür aber mehr — die Grenze ist nicht mehr nach wenigen Gebieten
+  erreicht.
+- **Gegnerkurve geglättet**: Leben und Schaden wachsen je Kontinent verschieden,
+  die späten Gebiete ziehen sich nicht mehr so stark.
+- Bestehende Spielstände dürfen Statpunkte und Runen je einmal kostenlos neu
+  verteilen.
 
 ## [0.23.0] — 2026-12-04
 

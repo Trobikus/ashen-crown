@@ -64,8 +64,8 @@ the ash remembers — every realm that tried to escape it before you.
   the depths. Every zone fights with its own temperament (*Swift* or *Massive*),
   bosses fall into **enrage** below 35 % health — and every enemy wears the color
   of its continent. Combat is craft: **enemies swing wide occasionally** (15 %),
-  your hero misses too (12 %), crit chance caps at 75 %, and armor never reduces
-  more than half — at least 50 % of every hit gets through.
+  your hero misses too (12 %), crit chance caps at 75 %, and armor absorbs at
+  most 75 % of a hit.
 - **The arena is a stage** — Seven hand-drawn silhouette sprites (minion, beast,
   knight, cultist, shade, colossus, regent) fight on a continent-tinted stage
   with ground shadows: bosses wear the golden crown, elites glow with a golden

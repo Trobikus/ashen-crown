@@ -300,19 +300,19 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
   const heroDamage = () => {
     const s = gearStats();
     const b = bonuses();
-    return Math.round((hero.damageBase + s.damage + statPts.damage + b.damageFlat) * (1 + (b.damagePct + s.damagePct) / 100));
+    return Math.round((hero.damageBase + s.damage + statPts.damage + b.damageFlat) * (1 + (b.damagePct + s.damagePct) / 100) * D.pointFactor('damage', statPts.damage + b.damageFlat));
   };
   const heroMaxHp = () => {
     const s = gearStats();
     const b = bonuses();
-    return Math.round((hero.maxHpBase + s.hp + statPts.hp * 5 + b.hpFlat) * (1 + (b.hpPct + s.hpPct) / 100));
+    return Math.round((hero.maxHpBase + s.hp + statPts.hp * D.STAT_POINT.hp + b.hpFlat) * (1 + (b.hpPct + s.hpPct) / 100) * D.pointFactor('hp', statPts.hp + b.hpFlat / D.STAT_POINT.hp));
   };
   const heroArmor = () => {
     const s = gearStats();
     const b = bonuses();
-    return Math.round((hero.armorBase + s.armor + statPts.armor + b.armorFlat) * (1 + (b.armorPct + s.armorPct) / 100));
+    return Math.round((hero.armorBase + s.armor + statPts.armor + b.armorFlat) * (1 + (b.armorPct + s.armorPct) / 100) * D.pointFactor('armor', statPts.armor + b.armorFlat));
   };
-  const critChanceRaw = () => D.BASE_CRIT_CHANCE + statPts.crit + gearStats().critChance + bonuses().crit;
+  const critChanceRaw = () => D.BASE_CRIT_CHANCE + statPts.crit * D.STAT_POINT.crit + gearStats().critChance + bonuses().crit;
   const critChance = () => Math.min(D.CRIT_CHANCE_CAP, critChanceRaw());
   const attackSpeed = () => D.BASE_ATTACK_SPEED + bonuses().speed / 100;
   const critMultiplier = () => D.CRIT_MULTIPLIER + (bonuses().critDmg + gearStats().critDmg) / 100;
@@ -331,7 +331,7 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     const foe = world.enemies[Math.min(zone, world.enemies.length - 1)].normal;
     const prof = D.profileOf(zone, 'normal');
     const armor = heroArmor();
-    const taken = Math.max(1, foe.damage * prof.damage * (1 - Math.min(0.5, armor / (armor + D.ARMOR_RESISTANCE * foe.damage * prof.damage))));
+    const taken = Math.max(1, foe.damage * prof.damage * (1 - D.armorReduction(armor, foe.damage * prof.damage)));
     const hit = avgHit();
     const leech = heroLeech();
     const healed = ((leech.flat + hit * leech.pct / 100) * attackSpeed()) / (taken / prof.interval);
@@ -454,7 +454,7 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     hero.hp = Math.min(hero.hp, heroMaxHp());
   };
   const equip = (item) => {
-    if (smart) {
+    if (smart || casual) {
       equipSmart(item);
       return;
     }
@@ -627,8 +627,7 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     // Enrage: im letzten HP-Drittel greift der Boss schneller an.
     if (def.boss) swings = Math.round(swings * (1 - D.ENRAGE_THRESHOLD + D.ENRAGE_THRESHOLD / D.ENRAGE_INTERVAL_MULT));
     const armor = heroArmor();
-    // Rüstung mindert höchstens die Hälfte — spiegelt src/game.js.
-    const reduction = Math.min(0.5, armor / (armor + D.ARMOR_RESISTANCE * def.damage));
+    const reduction = D.armorReduction(armor, def.damage);
     const taken = Math.max(1, Math.round(def.damage * (1 - reduction)));
     // Erwartungswert: ENEMY_MISS_CHANCE der Gegner-Schläge geht daneben.
     const dmgTaken = swings * taken * (1 - D.ENEMY_MISS_CHANCE);
@@ -739,7 +738,7 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
         hp: pointGain('hp', heroMaxHp),
         armor: pointGain('armor', () => power() / avgHit()),
         // Ein Kritpunkt auf halbem Weg zur Grenze — am Deckel wäre er immer 0.
-        crit: (critMultiplier() - 1) / (1 + 0.4 * (critMultiplier() - 1)),
+        crit: (D.STAT_POINT.crit * (critMultiplier() - 1)) / (1 + 0.4 * (critMultiplier() - 1)),
       } : null,
       stalled,
       killTimeNormal: (() => {

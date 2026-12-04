@@ -4,7 +4,7 @@ import helmIcon from './assets/icons/helm.svg';
 import hoseIcon from './assets/icons/hose.svg';
 import schuheIcon from './assets/icons/schuhe.svg';
 import handIcon from './assets/icons/hand.svg';
-import { GEAR_SLOTS, RARITIES, OVERFLOW_CAP, DROP_CHANCES, LIFELEECH_PCT_BY_RARITY, BASE_CRIT_CHANCE, CRIT_CHANCE_CAP, ARMOR_RESISTANCE, ATTACK_INTERVAL_MS, zoneDef, gearSlotOf, rarityOf, rollRarity, pickBase, baseOf, rollItemValues, itemStats, itemStatRanges, itemIlvl, itemScore, rollMastery, memoryTier, ARCHETYPE_LABELS, rollRangesVisible, setRollRanges, SKILL_EFFECT_LABELS, formatNum, pairedSlotsOf, itemNameOf } from './data.js';
+import { GEAR_SLOTS, RARITIES, OVERFLOW_CAP, DROP_CHANCES, LIFELEECH_PCT_BY_RARITY, BASE_CRIT_CHANCE, CRIT_CHANCE_CAP, STAT_POINT, armorReduction, ATTACK_INTERVAL_MS, zoneDef, gearSlotOf, rarityOf, rollRarity, pickBase, baseOf, rollItemValues, itemStats, itemStatRanges, itemIlvl, itemScore, rollMastery, memoryTier, ARCHETYPE_LABELS, rollRangesVisible, setRollRanges, SKILL_EFFECT_LABELS, formatNum, pairedSlotsOf, itemNameOf } from './data.js';
 
 import { state, settings, inventoryCap, addAsh } from './state.js';
 
@@ -22,7 +22,7 @@ import { statBonus, scaledEnemy, heroArmor, heroMemoryBonus, heroDamage, heroCri
 
 function critChanceHeadroom(excludedSlots = []) {
   const excluded = new Set(excludedSlots);
-  let current = BASE_CRIT_CHANCE + state.critBonus + statBonus('crit');
+  let current = BASE_CRIT_CHANCE + state.critBonus * STAT_POINT.crit + statBonus('crit');
   for (const slot of GEAR_SLOTS) {
     if (excluded.has(slot.key)) continue;
     const item = state.equipment[slot.key];
@@ -492,8 +492,7 @@ function sortInventory() {
 // im Schnitt über alle Familien mit.
 function loadoutPower() {
   const foe = scaledEnemy('normal');
-  const armor = heroArmor();
-  const taken = foe.damage * (1 - Math.min(0.5, armor / (armor + ARMOR_RESISTANCE * foe.damage)));
+  const taken = foe.damage * (1 - armorReduction(heroArmor(), foe.damage));
   const families = Object.keys(ARCHETYPE_LABELS);
   const memory = families.reduce((sum, family) => sum + heroMemoryBonus(family), 0) / families.length;
   const hit = heroDamage() * (1 + memory / 100) * (1 + (heroCritChance() / 100) * (critMultiplier() - 1));

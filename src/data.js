@@ -113,7 +113,7 @@ const CONTINENTS = [
 // Gegenstände skalieren über das Item-Level der Zone; Kontinent-Eintritte
 // (jede 10. Zone) führen kleine Sprünge ein, damit sich neue Kontinente
 // spürbar anfühlen. Werte verifiziert über tools/balance-sim.mjs (Kandidat A:
-// Hauptspiel ~6,5 h simulierte Spielzeit, Tiefen als Endlos-Wand mit
+// Hauptspiel ~14 h für geübte Spieler, Tiefen als Endlos-Wand mit
 // gedämpftem XP-Wachstum).
 const MAIN_ZONE_COUNT = 50;
 
@@ -128,7 +128,10 @@ const CONTINENT_BUMP = { hp: 1.12, damage: 1.08, ilvl: 1.15 };
 // gedeckelt), nicht ihn explosionsartig überholen. Der Schaden wächst
 // schneller als früher — Wände sind gewollt: Wer an einem Boss zerbricht,
 // kehrt zurück, farmt Gear und Asche und schlägt dann zurück.
-const ENEMY_GROWTH = { hp: 1.4, damage: 1.24, ash: 1.48, xp: 1.15 };
+// Leben und Schaden wachsen je Kontinent verschieden: Früh hält die Beute gut
+// mit, spät holen Krit und Werkstatt auf — so dauern die Gebiete ähnlich lang
+// (Nachweis: tools/balance-sim.mjs --targets).
+const ENEMY_GROWTH = { hp: [1.46, 1.45, 1.4, 1.37, 1.35], damage: [1.22, 1.22, 1.22, 1.23, 1.23], ash: 1.48, xp: 1.15 };
 
 const DEPTH_GROWTH = { hp: 1.4, damage: 1.3, ash: 1.48, xp: 1.12 };
 
@@ -298,7 +301,7 @@ const ZONE_ENEMIES = [];
   let stats = { ...BASE_NORMAL };
   for (let n = 0; n < MAIN_ZONE_COUNT; n += 1) {
     if (n > 0) {
-      stats = growNormal(stats, ENEMY_GROWTH);
+      stats = growNormal(stats, { ...ENEMY_GROWTH, hp: ENEMY_GROWTH.hp[Math.floor(n / 10)], damage: ENEMY_GROWTH.damage[Math.floor(n / 10)] });
       if (n % 10 === 0) {
         stats = {
           hp: sig3(stats.hp * CONTINENT_BUMP.hp),
@@ -685,6 +688,14 @@ const SKILL_TREE_UNLOCK_LEVEL = 20;
 // Statpunkte pro Stufenaufstieg.
 const STAT_POINTS_PER_LEVEL = 2;
 
+// Ein Statpunkt hebt seinen Wert flach und zusätzlich anteilig: Der flache Teil
+// trägt den Anfang, der Anteil hält den Punkt bis in die Tiefen etwas wert.
+// Flache Runen zählen in derselben Währung (+1 Schaden = +5 Lebenskraft =
+// +1 Rüstung = ein Punkt).
+const STAT_POINT = { hp: 5, crit: 0.5, share: { damage: 0.005, hp: 0.005, armor: 0.01 } };
+
+const pointFactor = (stat, points) => 1 + STAT_POINT.share[stat] * Math.max(0, points);
+
 // Über-levelte Gegner magern XP ab: pro Level Differenz ein Zwanzigstel,
 // ab ENEMY_XP_CUTOFF_LEVELS Stufen Unterschied gibt es nichts mehr.
 const ENEMY_XP_CUTOFF_LEVELS = 20;
@@ -734,7 +745,12 @@ const CRIT_MULTIPLIER = 2;
 
 const BASE_ATTACK_SPEED = 1;
 
-const ARMOR_RESISTANCE = 12;
+const ARMOR_RESISTANCE = 40;
+
+const ARMOR_REDUCTION_CAP = 0.75;
+
+// Anteil des Schlags, den die Rüstung auffängt: schwindende Zuwächse, gedeckelt.
+const armorReduction = (armor, damage) => Math.min(ARMOR_REDUCTION_CAP, armor / (armor + ARMOR_RESISTANCE * damage));
 
 const SKILL_SPOKE_ANGLES = [-30, 0, 30];
 
@@ -1013,12 +1029,14 @@ const SKILL_NODES_BY_ID = Object.fromEntries(SKILL_NODES.map((node) => [node.id,
 
 const skillSigned = (v) => (v > 0 ? `+${v}` : `${v}`);
 
+const sharePct = (stat, points) => `${points > 0 ? '+' : ''}${formatPct(points * STAT_POINT.share[stat] * 100)}`;
+
 const SKILL_EFFECT_LABELS = {
-  damage: (v) => t('{n} Schaden', { n: skillSigned(v) }),
+  damage: (v) => t('{n} Schaden ({p} %)', { n: skillSigned(v), p: sharePct('damage', v) }),
   damagePct: (v) => t('{n} % Schaden', { n: skillSigned(v) }),
-  hp: (v) => t('{n} Lebenskraft', { n: skillSigned(v) }),
+  hp: (v) => t('{n} Lebenskraft ({p} %)', { n: skillSigned(v), p: sharePct('hp', v / STAT_POINT.hp) }),
   hpPct: (v) => t('{n} % Lebenskraft', { n: skillSigned(v) }),
-  armor: (v) => t('{n} Rüstung', { n: skillSigned(v) }),
+  armor: (v) => t('{n} Rüstung ({p} %)', { n: skillSigned(v), p: sharePct('armor', v) }),
   armorPct: (v) => t('{n} % Rüstung', { n: skillSigned(v) }),
   crit: (v) => t('{n} % Kritchance', { n: skillSigned(v) }),
   critDmg: (v) => t('{n} % Kritschaden', { n: skillSigned(v) }),
@@ -1043,6 +1061,9 @@ function formatNum(value) {
 }
 
 // Minuten-Genauigkeit reicht — Spielzeit und Offline-Zeilen sprechen „h/min".
+// Prozentwert mit höchstens einer Nachkommastelle in der Sprache der Anzeige.
+const formatPct = (value) => `${Math.round(value * 10) / 10}`.replace('.', decimalSep());
+
 function formatDuration(ms) {
   const totalMinutes = Math.floor(ms / 60000);
   const hours = Math.floor(totalMinutes / 60);
@@ -1403,7 +1424,7 @@ export {
 
   GEAR_SLOTS, RARITIES, DROP_CHANCES, BASE_CRIT_CHANCE, CRIT_MULTIPLIER, BASE_ATTACK_SPEED,
 
-  ARMOR_RESISTANCE, SKILL_SPOKE_ANGLES, SKILL_SMALL_OFFSET, SKILL_WHEEL_RADII, SKILL_ROOT_RADIUS,
+  armorReduction, STAT_POINT, pointFactor, formatPct, SKILL_SPOKE_ANGLES, SKILL_SMALL_OFFSET, SKILL_WHEEL_RADII, SKILL_ROOT_RADIUS,
 
   SKILL_KEYSTONE_RADIUS, SKILL_NODE_RADIUS, SKILL_BRANCHES, SKILL_BRIDGES, SKILL_BRIDGE_TIERS,
 

@@ -156,7 +156,7 @@ function renderSkillTree() {
   el.respecButton.disabled = state.ash < cost || state.skills.length <= 1;
   el.respecButton.textContent = respecArmed
     ? t('Wirklich? Die Runen brechen.')
-    : t('Runen neu schneiden · {n} Asche', { n: formatNum(cost) });
+    : cost > 0 ? t('Runen neu schneiden · {n} Asche', { n: formatNum(cost) }) : t('Runen neu schneiden · einmal kostenlos');
 }
 
 function attemptAllocate(id, hooks) {
@@ -170,6 +170,7 @@ function attemptAllocate(id, hooks) {
 // Respec: Asche-Kosten skalieren mit Item-Level (bis zum Hauptspiel-Ende,
 // wie die Werkstatt) und mit der Zahl der geskillten Runen.
 export function respecCost() {
+  if (state.freeRespecs.skills) return 0;
   const ilvl = zoneDef(Math.min(state.cleared, LAST_ZONE_INDEX)).ilvl;
   return Math.round(150 * (1 + 0.1 * ilvl) * (1 + 0.15 * (state.skills.length - 1)));
 }
@@ -200,6 +201,7 @@ function attemptRespec(hooks) {
     return;
   }
   state.ash -= cost;
+  state.freeRespecs.skills = false;
   state.skillPoints += state.skills.length - 1;
   state.skills = ['start'];
   hooks.after();

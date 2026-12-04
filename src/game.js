@@ -13,7 +13,7 @@ import { state, settings, inventoryCap, deathPenalty, ashGainFactor, xpGainFacto
 
 import { loadSettings, saveSettings, applySettings } from './settings.js';
 
-import { TICK_MS, ATTACK_INTERVAL_MS, STATS_SYNC_INTERVAL_MS, OFFLINE_MIN_GAP_MS, BOSS_AFTER_KILLS, ELITE_EVERY_KILLS, MAIN_ZONE_COUNT, LAST_ZONE_INDEX, GEAR_SLOTS, ARMOR_RESISTANCE, ENRAGE_THRESHOLD, ENRAGE_INTERVAL_MULT, CRIT_CHANCE_CAP, HUB_REGEN_PER_SECOND, ENEMY_MISS_CHANCE, HERO_MISS_CHANCE, DAMAGE_VARIANCE, SKILL_TREE_UNLOCK_LEVEL, STAT_POINTS_PER_LEVEL, enemyXpMultiplier, continentKeyOf, xpNeeded, zoneDef, formatNum, itemNameOf, growMemory, ARCHETYPE_LABELS } from './data.js';
+import { TICK_MS, ATTACK_INTERVAL_MS, STATS_SYNC_INTERVAL_MS, OFFLINE_MIN_GAP_MS, BOSS_AFTER_KILLS, ELITE_EVERY_KILLS, MAIN_ZONE_COUNT, LAST_ZONE_INDEX, GEAR_SLOTS, formatPct, STAT_POINT, armorReduction, ENRAGE_THRESHOLD, ENRAGE_INTERVAL_MULT, CRIT_CHANCE_CAP, HUB_REGEN_PER_SECOND, ENEMY_MISS_CHANCE, HERO_MISS_CHANCE, DAMAGE_VARIANCE, SKILL_TREE_UNLOCK_LEVEL, STAT_POINTS_PER_LEVEL, enemyXpMultiplier, continentKeyOf, xpNeeded, zoneDef, formatNum, itemNameOf, growMemory, ARCHETYPE_LABELS } from './data.js';
 
 import { scaledEnemy, statBonus, heroDamage, heroMaxHp, heroArmor, heroCritChance, heroAttackSpeed, critMultiplier, heroLifeleech, heroMemoryBonus } from './stats.js';
 
@@ -303,14 +303,15 @@ function gainXp(amount) {
 
 function allocateStat(stat) {
   // Über dem Krit-Deckel verpufft jeder Punkt — dort nimmt der Held keine an.
-  const room = stat === 'crit' ? Math.ceil(CRIT_CHANCE_CAP - heroCritChance()) : Infinity;
+  const room = stat === 'crit' ? Math.ceil((CRIT_CHANCE_CAP - heroCritChance()) / STAT_POINT.crit) : Infinity;
   const amount = Math.min(statSpendAmount, state.statPoints, room);
   if (amount <= 0) return;
   state.statPoints -= amount;
   if (stat === 'damage') state.damage += amount;
   else if (stat === 'hp') {
-    state.maxHp += 5 * amount;
-    heroHp = Math.min(heroHp + 5 * amount, heroMaxHp());
+    const before = heroMaxHp();
+    state.maxHp += STAT_POINT.hp * amount;
+    heroHp = Math.min(heroHp + heroMaxHp() - before, heroMaxHp());
   } else if (stat === 'armor') state.armorBase += amount;
   else if (stat === 'crit') state.critBonus += amount;
   save();
@@ -321,7 +322,7 @@ function allocateStat(stat) {
 // Basen rekonstruierbar, Rüstung und Kritchance liegen direkt vor.
 function allocatedStatPoints() {
   return Math.max(0, state.damage - 2)
-    + Math.max(0, Math.round((state.maxHp - 35) / 5))
+    + Math.max(0, Math.round((state.maxHp - 35) / STAT_POINT.hp))
     + state.armorBase + state.critBonus;
 }
 
@@ -329,6 +330,7 @@ function allocatedStatPoints() {
 // (Ilvl bis zum Hauptspiel-Ende, Preis je verteiltem Punkt), kleinerer
 // Grundpreis — und dieselbe Doppelklick-Bestätigung.
 function statRespecCost() {
+  if (state.freeRespecs.stats) return 0;
   const ilvl = zoneDef(Math.min(state.cleared, LAST_ZONE_INDEX)).ilvl;
   return Math.round(100 * (1 + 0.1 * ilvl) * (1 + 0.15 * allocatedStatPoints()));
 }
@@ -361,6 +363,7 @@ function attemptStatRespec() {
     return;
   }
   state.ash -= cost;
+  state.freeRespecs.stats = false;
   state.statPoints += spent;
   state.damage = 2;
   state.maxHp = 35;
@@ -553,9 +556,7 @@ function enemyAttack() {
     spawnMissFloat(el.heroFighter);
     return;
   }
-  const armor = heroArmor();
-  // Rüstung mindert höchstens die Hälfte — mindestens 50 % treffen immer.
-  const reduction = Math.min(0.5, armor / (armor + ARMOR_RESISTANCE * enemy.damage));
+  const reduction = armorReduction(heroArmor(), enemy.damage);
   const taken = Math.max(1, Math.round(enemy.damage * (1 - reduction)));
   heroHp -= taken;
   enemy.hitsOnHero += 1;
@@ -742,8 +743,7 @@ function renderEnemyTooltip() {
     }
     return;
   }
-  const armor = heroArmor();
-  const reduction = Math.min(0.5, armor / (armor + ARMOR_RESISTANCE * enemy.damage));
+  const reduction = armorReduction(heroArmor(), enemy.damage);
   const speed = fmtDec(1000 / enemyAttackInterval());
   const temperament = enemy.enraged
     ? t('Wütend — greift schneller an')
@@ -789,7 +789,7 @@ function render() {
   el.statRespecButton.disabled = statSpent <= 0 || state.ash < statCost;
   setText(el.statRespecButton, statRespecArmed
     ? t('Wirklich? Die Werte fallen.')
-    : t('Punkte neu verteilen · {n} Asche', { n: formatNum(statCost) }));
+    : statCost > 0 ? t('Punkte neu verteilen · {n} Asche', { n: formatNum(statCost) }) : t('Punkte neu verteilen · einmal kostenlos'));
   setText(el.skillPointsHud, state.skillPoints);
   el.skillPointsHud.classList.toggle('has-points', state.skillPoints > 0);
   const skillsLocked = state.level < SKILL_TREE_UNLOCK_LEVEL;
@@ -835,7 +835,7 @@ function render() {
   const dmgBase = heroDamage();
   setText(el.modalHeroDamage, `${formatNum(Math.round(dmgBase * (1 - DAMAGE_VARIANCE)))} – ${formatNum(Math.round(dmgBase * (1 + DAMAGE_VARIANCE)))}`);
   setText(el.modalHeroArmor, formatNum(heroArmor()));
-  setText(el.modalHeroCrit, `${heroCritChance()} %`);
+  setText(el.modalHeroCrit, `${formatPct(heroCritChance())} %`);
   setText(el.modalHeroCritDmg, `${Math.round(critMultiplier() * 100)} %`);
   const leech = heroLifeleech();
   setText(el.modalHeroLeech, leech.pct && leech.flat
