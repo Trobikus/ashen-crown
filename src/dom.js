@@ -106,6 +106,9 @@ function cacheDom() {
   el.tileCrafting = document.getElementById('tile-crafting');
   el.gearSlots = Array.from(document.querySelectorAll('.gear-slot'));
   el.inventoryGrid = document.getElementById('inventory-grid');
+  el.overflowPanel = document.getElementById('overflow-panel');
+  el.overflowCount = document.getElementById('overflow-count');
+  el.overflowGrid = document.getElementById('overflow-grid');
   el.inventoryCount = document.getElementById('inventory-count');
   el.sellButton = document.getElementById('btn-sell');
   el.sellAllButton = document.getElementById('btn-sell-all');

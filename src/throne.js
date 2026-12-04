@@ -134,6 +134,7 @@ function attemptPrestige() {
   state.skillPoints = 0;
   state.skills = ['start'];
   state.inventory = [];
+  state.overflow = [];
   for (const slot of GEAR_SLOTS) state.equipment[slot.key] = null;
   // „Ausrüstung & Inventar verfällt" gilt auch fürs Panel — ohne den Reset
   // zeigt es den alten Stand weiter (gearDirty bliebe false).

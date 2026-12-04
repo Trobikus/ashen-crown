@@ -46,6 +46,9 @@ const state = {
   lastSeen: 0,
   itemSeq: 0,
   inventory: [],
+  // Legendäres, das im vollen Inventar keinen Platz fand. Solange hier etwas
+  // liegt, ruht das normale Inventar.
+  overflow: [],
   equipment: Object.fromEntries(GEAR_SLOTS.map((slot) => [slot.key, null])),
   statPoints: 0,
   armorBase: 0,

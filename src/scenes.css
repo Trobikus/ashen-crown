@@ -238,10 +238,28 @@
   font-style: italic;
 }
 
-#inventory-grid {
+#inventory-grid,
+#overflow-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
   gap: 0.5rem;
+}
+
+#overflow-panel {
+  padding: 0.6rem;
+  border: 1px solid #d9a03f;
+}
+
+.overflow-note {
+  display: block;
+  margin: 0.3rem 0 0.5rem;
+  color: #d9a03f;
+  font-size: 0.8rem;
+  font-style: italic;
+}
+
+#inventory-grid.blocked .slot-icon {
+  opacity: 0.3;
 }
 
 .inv-cell {

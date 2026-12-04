@@ -4,7 +4,7 @@ import helmIcon from './assets/icons/helm.svg';
 import hoseIcon from './assets/icons/hose.svg';
 import schuheIcon from './assets/icons/schuhe.svg';
 import handIcon from './assets/icons/hand.svg';
-import { GEAR_SLOTS, RARITIES, DROP_CHANCES, LIFELEECH_PCT_BY_RARITY, BASE_CRIT_CHANCE, CRIT_CHANCE_CAP, zoneDef, gearSlotOf, rarityOf, rollRarity, pickBase, baseOf, rollItemValues, itemStats, itemStatRanges, itemIlvl, itemScore, rollMastery, memoryTier, ARCHETYPE_LABELS, rollRangesVisible, setRollRanges, SKILL_EFFECT_LABELS, formatNum, pairedSlotsOf, itemNameOf } from './data.js';
+import { GEAR_SLOTS, RARITIES, OVERFLOW_CAP, DROP_CHANCES, LIFELEECH_PCT_BY_RARITY, BASE_CRIT_CHANCE, CRIT_CHANCE_CAP, zoneDef, gearSlotOf, rarityOf, rollRarity, pickBase, baseOf, rollItemValues, itemStats, itemStatRanges, itemIlvl, itemScore, rollMastery, memoryTier, ARCHETYPE_LABELS, rollRangesVisible, setRollRanges, SKILL_EFFECT_LABELS, formatNum, pairedSlotsOf, itemNameOf } from './data.js';
 
 import { state, settings, inventoryCap, addAsh } from './state.js';
 
@@ -60,6 +60,16 @@ function markGearDirty() {
 
 let dragItemId = null;
 
+// Inventar und Überlauf teilen sich alle Handgriffe: Die Liste, in der ein
+// Stück liegt — oder null, wenn es dort gerade nicht angefasst werden darf.
+const looseItems = () => [...state.overflow, ...state.inventory];
+
+function usableListOf(id) {
+  if (state.overflow.some((item) => item.id === id)) return state.overflow;
+  if (state.overflow.length) return null;
+  return state.inventory.some((item) => item.id === id) ? state.inventory : null;
+}
+
 function slotAcceptsItem(slotKey, item) {
   const slot = gearSlotOf(slotKey);
   if (!slot || !item) return false;
@@ -70,20 +80,23 @@ function slotAcceptsItem(slotKey, item) {
 function clearDrag() {
   dragItemId = null;
   for (const slotEl of el.gearSlots) slotEl.classList.remove('drop-ok', 'drop-bad');
-  for (const cell of el.inventoryGrid.querySelectorAll('.inv-cell.dragging')) cell.classList.remove('dragging');
+  for (const grid of [el.inventoryGrid, el.overflowGrid]) {
+    for (const cell of grid.querySelectorAll('.inv-cell.dragging')) cell.classList.remove('dragging');
+  }
 }
 
 // Gerichtetes Anlegen: Das Stück landet im gewählten Slot, der bisherige
 // Bewohner wandert ins Inventar (Tausch hält die Belegung konstant — kein
 // Platz-Problem). Handschuh-Paare legen exakt dorthin, wohin gezogen wurde.
 function equipItemToSlot(id, slotKey) {
-  const index = state.inventory.findIndex((it) => it.id === id);
-  if (index === -1) return;
-  const item = state.inventory[index];
+  const list = usableListOf(id);
+  if (!list) return;
+  const index = list.findIndex((it) => it.id === id);
+  const item = list[index];
   if (!slotAcceptsItem(slotKey, item)) return;
   const previous = state.equipment[slotKey] ?? null;
-  state.inventory.splice(index, 1);
-  if (previous) state.inventory.push(previous);
+  list.splice(index, 1);
+  if (previous) list.push(previous);
   state.equipment[slotKey] = item;
   gearDirty = true;
   hooks.clampHp();
@@ -97,23 +110,25 @@ function bindDragAndDrop() {
   document.addEventListener('dragover', (e) => e.preventDefault());
   document.addEventListener('drop', (e) => e.preventDefault());
 
-  el.inventoryGrid.addEventListener('dragstart', (e) => {
-    const cell = e.target.closest?.('.inv-cell');
-    if (!cell || sellMode || lockMode) {
-      e.preventDefault();
-      return;
-    }
-    dragItemId = Number(cell.dataset.id);
-    cell.classList.add('dragging');
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', cell.dataset.id);
-  });
-  el.inventoryGrid.addEventListener('dragend', clearDrag);
+  for (const grid of [el.inventoryGrid, el.overflowGrid]) {
+    grid.addEventListener('dragstart', (e) => {
+      const cell = e.target.closest?.('.inv-cell');
+      if (!cell || sellMode || lockMode || !usableListOf(Number(cell.dataset.id))) {
+        e.preventDefault();
+        return;
+      }
+      dragItemId = Number(cell.dataset.id);
+      cell.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', cell.dataset.id);
+    });
+    grid.addEventListener('dragend', clearDrag);
+  }
 
   for (const slotEl of el.gearSlots) {
     slotEl.addEventListener('dragover', (e) => {
       if (dragItemId === null) return; // fremde Drags (z. B. Dateien) ignorieren
-      const item = state.inventory.find((it) => it.id === dragItemId);
+      const item = looseItems().find((it) => it.id === dragItemId);
       const ok = slotAcceptsItem(slotEl.dataset.slot, item);
       if (!ok) {
         // Ohne preventDefault verwirft der Browser den Drop selbst — der
@@ -205,13 +220,21 @@ export function handleInventoryClick(e) {
 
   const id = Number(cell.dataset.id);
 
+  if (!usableListOf(id)) {
+
+    toast(t('Erst den Überlauf leeren.'));
+
+    return;
+
+  }
+
   if (lockMode) {
 
     toggleLock(id);
 
   } else if (sellMode) {
 
-    if (state.inventory.find((item) => item.id === id)?.locked) return;
+    if (looseItems().find((item) => item.id === id)?.locked) return;
 
     disarmSale();
 
@@ -253,13 +276,21 @@ export function resetGearForPrestige() {
 
 export function renderGearIfDirty() {
 
+  settleOverflow();
+
   if (!gearDirty) return;
 
   renderGear();
 
   renderInventory();
 
-  el.sellAllButton.hidden = !sellMode;
+  const overflowing = state.overflow.length > 0;
+
+  el.sellAllButton.hidden = !sellMode || overflowing;
+
+  el.sortInventoryButton.disabled = overflowing;
+
+  el.equipBestButton.disabled = overflowing;
 
   el.lockButton.textContent = lockMode ? t('Fertig') : t('Stücke sperren');
 
@@ -269,7 +300,7 @@ export function renderGearIfDirty() {
 
   let saleAsh = 0;
 
-  for (const item of state.inventory) {
+  for (const item of looseItems()) {
 
     if (selectedForSale.has(item.id)) saleAsh += itemSellValue(item);
 
@@ -402,13 +433,14 @@ function equipTargetOf(item) {
 }
 
 function equipItem(id) {
-  const index = state.inventory.findIndex((item) => item.id === id);
-  if (index === -1) return;
-  const item = state.inventory[index];
+  const list = usableListOf(id);
+  if (!list) return;
+  const index = list.findIndex((item) => item.id === id);
+  const item = list[index];
   const target = equipTargetOf(item);
   const previous = state.equipment[target];
-  state.inventory.splice(index, 1);
-  if (previous) state.inventory.push(previous);
+  list.splice(index, 1);
+  if (previous) list.push(previous);
   state.equipment[target] = item;
   gearDirty = true;
   hooks.clampHp();
@@ -610,7 +642,12 @@ function renderGear() {
 }
 
 function renderInventory() {
+  el.overflowPanel.hidden = !state.overflow.length;
+  el.overflowCount.textContent = `${state.overflow.length} / ${OVERFLOW_CAP}`;
+  el.overflowGrid.replaceChildren();
+  renderCells(el.overflowGrid, state.overflow, false);
   el.inventoryGrid.replaceChildren();
+  el.inventoryGrid.classList.toggle('blocked', state.overflow.length > 0);
   if (!state.inventory.length) {
     const note = document.createElement('div');
     note.className = 'inventory-empty';
@@ -618,23 +655,28 @@ function renderInventory() {
     el.inventoryGrid.appendChild(note);
     return;
   }
-  for (const item of state.inventory) {
+  renderCells(el.inventoryGrid, state.inventory, state.overflow.length > 0);
+}
+
+// blocked: Der Überlauf geht vor — die Stücke bleiben lesbar, aber unbedienbar.
+function renderCells(grid, items, blocked) {
+  for (const item of items) {
     const rarity = rarityOf(item.rarity);
     const cell = document.createElement('button');
     cell.className = 'inv-cell has-tooltip';
-    if (lockMode || (sellMode && !item.locked)) cell.classList.add('selectable');
+    if (!blocked && (lockMode || (sellMode && !item.locked))) cell.classList.add('selectable');
     if (item.locked) cell.classList.add('locked');
-    cell.draggable = !sellMode && !lockMode;
+    cell.draggable = !blocked && !sellMode && !lockMode;
     if (selectedForSale.has(item.id)) cell.classList.add('selected');
     cell.dataset.id = item.id;
     cell.style.borderColor = rarity.color;
     cell.setAttribute('aria-label', `${itemNameOf(item)} — ${t(rarity.label)}${item.locked ? ` — ${t('Gesperrt — nicht verkäuflich')}` : ''}`);
-    const action = lockMode ? (item.locked ? 'Entsperren' : 'Sperren') : sellMode && !item.locked ? 'Auswählen' : sellMode ? null : 'Anlegen';
+    const action = blocked ? null : lockMode ? (item.locked ? 'Entsperren' : 'Sperren') : sellMode && !item.locked ? 'Auswählen' : sellMode ? null : 'Anlegen';
     cell.innerHTML = `
       <span class="slot-icon inv-icon rarity-${rarity.key}"></span>
       <div class="tooltip">${tooltipHtml(item, action, true)}</div>`;
     cell.querySelector('.slot-icon').style.setProperty('--icon', `url('${iconOf(item.slot)}')`);
-    el.inventoryGrid.appendChild(cell);
+    grid.appendChild(cell);
   }
 }
 
@@ -659,7 +701,7 @@ function toggleLockMode() {
 }
 
 function toggleLock(id) {
-  const item = state.inventory.find((entry) => entry.id === id);
+  const item = looseItems().find((entry) => entry.id === id);
   if (!item) return;
   item.locked = !item.locked;
   gearDirty = true;
@@ -682,7 +724,7 @@ function sellSelected() {
     toggleSellMode();
     return;
   }
-  if (!sellArmed && state.inventory.some((item) => selectedForSale.has(item.id) && item.rarity === 'legendär')) {
+  if (!sellArmed && looseItems().some((item) => selectedForSale.has(item.id) && item.rarity === 'legendär')) {
     sellArmed = true;
     sellArmTimer = setTimeout(() => {
       sellArmed = false;
@@ -695,11 +737,13 @@ function sellSelected() {
   }
   disarmSale();
   let ash = 0;
-  state.inventory = state.inventory.filter((item) => {
+  const keep = (item) => {
     if (!selectedForSale.has(item.id) || item.locked) return true;
     ash += itemSellValue(item);
     return false;
-  });
+  };
+  state.inventory = state.inventory.filter(keep);
+  state.overflow = state.overflow.filter(keep);
   addAsh(ash);
   selectedForSale.clear();
   sellMode = false;
@@ -763,29 +807,58 @@ function buildEchoRelic(echo) {
   };
 }
 
+const cheapestOf = (items) => items.reduce((best, item) => (!best || itemSellValue(item) < itemSellValue(best) ? item : best), null);
+
 // Volles Inventar: Für Legendäres weicht das billigste ungesperrte Stück,
-// das selbst nicht legendär ist. Gibt es keins, läuft das Inventar über —
-// Legendäres wird nie automatisch verkauft.
+// das selbst nicht legendär ist. Rückgabe: ob jetzt Platz ist.
 function makeRoomForLegendary() {
-  if (state.inventory.length < inventoryCap()) return;
-  let cheapest = null;
-  for (const item of state.inventory) {
-    if (item.locked || item.rarity === 'legendär') continue;
-    if (!cheapest || itemSellValue(item) < itemSellValue(cheapest)) cheapest = item;
-  }
-  if (!cheapest) return;
+  if (state.inventory.length < inventoryCap()) return true;
+  const cheapest = cheapestOf(state.inventory.filter((item) => !item.locked && item.rarity !== 'legendär'));
+  if (!cheapest) return false;
   state.inventory.splice(state.inventory.indexOf(cheapest), 1);
   selectedForSale.delete(cheapest.id);
   const ash = itemSellValue(cheapest);
   addAsh(ash);
   toast(t('Platz für Legendäres: {name} verkauft — +{n} Asche.', { name: itemNameOf(cheapest), n: formatNum(ash) }));
+  return true;
+}
+
+// Kein Platz zu schaffen: Das Stück wartet im Überlauf. Ist auch der voll,
+// geht das billigste ungesperrte Stück daraus weg — das neue zählt mit.
+function pushOverflow(item) {
+  state.overflow.push(item);
+  selectedForSale.clear();
+  disarmSale();
+  if (state.overflow.length <= OVERFLOW_CAP) {
+    toast(t('Inventar voll — {name} liegt im Überlauf.', { name: itemNameOf(item) }), '#c1663a');
+    return;
+  }
+  const cheapest = cheapestOf(state.overflow.filter((entry) => !entry.locked));
+  state.overflow.splice(state.overflow.indexOf(cheapest), 1);
+  const ash = itemSellValue(cheapest);
+  addAsh(ash);
+  toast(t('Überlauf voll — {name} verkauft: +{n} Asche.', { name: itemNameOf(cheapest), n: formatNum(ash) }), '#c1663a');
+}
+
+// Frei gewordene Plätze (Beutelschein) nehmen den Überlauf auf; was ein
+// Spielstand über dem Limit mitbringt, wandert in den Überlauf.
+function settleOverflow() {
+  const cap = inventoryCap();
+  if (state.inventory.length > cap) {
+    state.overflow.push(...state.inventory.splice(cap));
+    gearDirty = true;
+  }
+  while (state.overflow.length && state.inventory.length < cap) {
+    state.inventory.push(state.overflow.shift());
+    gearDirty = true;
+  }
 }
 
 // Legt ein Stück ins Inventar (Drop oder Relikt) und markiert das
 // Gear-Rendering dirty.
 function grantItem(item) {
-  if (item.rarity === 'legendär') makeRoomForLegendary();
-  state.inventory.push(item);
+  if (item.rarity !== 'legendär' || makeRoomForLegendary()) state.inventory.push(item);
+  else pushOverflow(item);
   gearDirty = true;
 }
 

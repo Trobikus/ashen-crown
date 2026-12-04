@@ -156,6 +156,10 @@ function prepareSave(data) {
     .map(sanitizeItem)
     .filter(Boolean);
   data.inventory.forEach(ensureId);
+  data.overflow = (Array.isArray(data.overflow) ? data.overflow : [])
+    .map(sanitizeItem)
+    .filter(Boolean);
+  data.overflow.forEach(ensureId);
   // Dedup + Pfad-Bindung: Duplikate würden in skillBonus je Kopie zählen
   // und die Punktekorrektur unten verfälschen.
   data.skills = sanitizeSkills(data.skills);

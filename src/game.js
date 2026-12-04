@@ -1187,6 +1187,7 @@ function bindEvents() {
   el.sellAllButton.addEventListener('click', selectAllForSale);
   el.lockButton.addEventListener('click', toggleLockMode);
   el.inventoryGrid.addEventListener('click', handleInventoryClick);
+  el.overflowGrid.addEventListener('click', handleInventoryClick);
   bindDragAndDrop();
   for (const button of el.statPlusButtons) {
     bindHoldToRepeat(button, () => allocateStat(button.dataset.stat));

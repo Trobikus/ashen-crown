@@ -327,8 +327,13 @@ IT.grantItem(loot(5000, 'legendär'));
 assert(st.inventory.length === cap && st.inventory.some((i) => i.id === 5000) && !st.inventory.some((i) => i.id === 1001), 'volles Inventar: Legendäres verdrängt das billigste ungesperrte Stück');
 assert(st.inventory.some((i) => i.id === 1000) && st.ash > ashBeforeRoom, 'gesperrtes Stück bleibt, das verdrängte zahlt Asche');
 st.inventory = Array.from({ length: cap }, (_, i) => loot(2000 + i, 'legendär'));
+st.overflow = [];
 IT.grantItem(loot(5001, 'legendär'));
-assert(st.inventory.length === cap + 1, 'nur Legendäres im Inventar: Überlauf statt Verkauf');
+assert(st.inventory.length === cap && st.overflow.length === 1, 'nur Legendäres im Inventar: Überlauf statt Verkauf');
+IT.grantItem(loot(5002, 'legendär', { ilvl: 1 }));
+for (let i = 0; i < D.OVERFLOW_CAP; i += 1) IT.grantItem(loot(5100 + i, 'legendär'));
+assert(st.overflow.length === D.OVERFLOW_CAP && !st.overflow.some((i) => i.id === 5002), `Überlauf endet bei ${D.OVERFLOW_CAP}, das billigste Stück weicht`);
+st.overflow = [];
 assert(loot(1, 'selten', { locked: 'ja' }).locked === false && loot(1, 'selten').locked === false, 'Sperre gehärtet: nur true gilt, Altbestand ist offen');
 st.inventory = [];
 
