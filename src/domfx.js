@@ -65,6 +65,43 @@ function placeTooltip(e) {
   tip.style.setProperty('--tip-shift', `${under - over}px`);
 }
 
+// Touch (kein Hover): Das erste Tippen auf ein Element mit Tooltip öffnet nur
+// den Tooltip, erst das zweite löst die Aktion aus (anlegen, ablegen). Knöpfe
+// im Element und auswählbare Zellen (Verkaufen/Sperren) reagieren sofort.
+const noHover = globalThis.matchMedia?.('(hover: none)') ?? { matches: false };
+let touchTipKey = null;
+
+function closeTouchTip() {
+  document.querySelector('.has-tooltip.tip-open')?.classList.remove('tip-open');
+  touchTipKey = null;
+}
+
+function bindTouchTooltips() {
+  document.addEventListener('click', (e) => {
+    if (!noHover.matches) return;
+    const host = e.target.closest?.('.has-tooltip');
+    const inner = e.target.closest?.('button, a, input, select, label');
+    const direct = !host || !host.querySelector(':scope > .tooltip') || host.classList.contains('selectable')
+      || (inner && inner !== host && host.contains(inner));
+    if (direct) {
+      closeTouchTip();
+      return;
+    }
+    // Neu gerenderte Zellen bleiben über ihre Id dasselbe Stück.
+    const key = host.dataset.id ?? host.dataset.slot ?? host;
+    if (key === touchTipKey) {
+      closeTouchTip();
+      return;
+    }
+    closeTouchTip();
+    touchTipKey = key;
+    host.classList.add('tip-open');
+    placeTooltip({ target: host });
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+}
+
 function setWidth(node, pct) {
   const width = `${pct}%`;
   if (node.style.width !== width) node.style.width = width;
@@ -228,7 +265,7 @@ function refreshArenaParticles() {
 }
 
 export {
-  flash, pulseClass, syncRows, syncHtml, placeTooltip, setText, setWidth, setHidden, setHpBar,
+  flash, pulseClass, syncRows, syncHtml, placeTooltip, bindTouchTooltips, noHover, setText, setWidth, setHidden, setHpBar,
   spawnDamageFloat, spawnHealFloat, spawnMissFloat, spawnSlash, spawnImpact,
   flashButton, refreshArenaParticles, CONTINENT_FIGURE_CLASSES,
 };

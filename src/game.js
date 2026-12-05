@@ -41,7 +41,7 @@ import { echoEnemy, echoManifests } from './echo.js';
 
 import { spriteSvgFor, archetypeOf } from './sprites.js';
 
-import { placeTooltip, flash, pulseClass, setText, setWidth, setHidden, setHpBar, spawnDamageFloat, spawnHealFloat, spawnMissFloat, spawnSlash, spawnImpact, flashButton, refreshArenaParticles, CONTINENT_FIGURE_CLASSES } from './domfx.js';
+import { placeTooltip, bindTouchTooltips, flash, pulseClass, setText, setWidth, setHidden, setHpBar, spawnDamageFloat, spawnHealFloat, spawnMissFloat, spawnSlash, spawnImpact, flashButton, refreshArenaParticles, CONTINENT_FIGURE_CLASSES } from './domfx.js';
 
 import { showOverlay, hideOverlay, showDismissibleOverlay, dismissOverlay, isDismissible, cancelScene, clearSceneTimer } from './overlay.js';
 
@@ -1151,6 +1151,7 @@ function bindEvents() {
   el.overlay.addEventListener('click', dismissOverlay);
   document.addEventListener('pointerover', placeTooltip);
   document.addEventListener('focusin', placeTooltip);
+  bindTouchTooltips();
   document.addEventListener('keydown', (e) => {
     if (!['Escape', 'Enter', ' '].includes(e.key) || e.repeat || !isDismissible()) return;
     e.preventDefault();

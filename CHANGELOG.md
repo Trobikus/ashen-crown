@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an Ashen Crown werden hier dokumentiert.
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/);
 Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Neu
+- **Handy im Querformat**: Am Schrein steht der Held links neben den Kacheln,
+  im Kampf bekommt die Arena die volle Höhe, Tür und Bleiben rücken daneben.
+  Ränder weichen Notch und Kamera-Loch aus.
+- **Touch-Bedienung**: Das erste Tippen auf Gegenstände, Ausrüstung, Werte,
+  Gegner oder Runen zeigt den Tooltip, erst das zweite legt an, legt ab oder
+  schneidet die Rune. Im Runenbaum zoomen zwei Finger, er startet näher dran.
+  Kleine Knöpfe wachsen auf Fingergröße.
+
 ## [0.24.0] — 2026-12-05
 
 ### Neu

@@ -273,6 +273,7 @@ export const EN_UI = {
   'Versiegelt — maximal zwei Pfade erwachen gleichzeitig.': 'Sealed — at most two paths awaken at the same time.',
   'Benötigt einen benachbarten geskillten Punkt.': 'Requires an adjacent allocated point.',
   'Klicken zum Freischalten.': 'Click to unlock.',
+  'Erneut tippen zum Freischalten.': 'Tap again to unlock.',
   'Keine Skillpunkte.': 'No skill points.',
   'Rune': 'Rune',
 
@@ -314,6 +315,7 @@ export const EN_UI = {
   'Tiefen-Meisterschaft: {m}': 'Depth Mastery: {m}',
   'Wert: {n} Asche': 'Value: {n} ash',
   'Klicken zum {action}': 'Click to {action}',
+  'Erneut tippen zum {action}': 'Tap again to {action}',
   'Ablegen': 'unequip',
   'Anlegen': 'equip',
   'Auswählen': 'select',

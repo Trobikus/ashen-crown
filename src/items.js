@@ -14,6 +14,8 @@ import { LEGACY_TITLES, legacyLevel } from './prestige.js';
 
 import { el } from './dom.js';
 
+import { noHover } from './domfx.js';
+
 import { sfx } from './audio.js';
 
 import { toast, quiet } from './feedback.js';
@@ -660,7 +662,7 @@ function tooltipHtml(item, action, showValue = false) {
     ${rows}
     ${showValue ? `<div class="tt-stat">${t('Wert: {n} Asche', { n: formatNum(itemSellValue(item)) })}</div>` : ''}
     ${comparisonHtml(item)}
-    ${action ? `<div class="tt-hint">${t('Klicken zum {action}', { action: t(action) })}</div>` : ''}`;
+    ${action ? `<div class="tt-hint">${t(noHover.matches ? 'Erneut tippen zum {action}' : 'Klicken zum {action}', { action: t(action) })}</div>` : ''}`;
 }
 
 function renderGear() {

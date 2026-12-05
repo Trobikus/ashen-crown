@@ -6,6 +6,12 @@ import { t, lname } from './i18n.js';
 
 import { el } from './dom.js';
 
+import { noHover } from './domfx.js';
+
+// Ohne Maus (Touch): Das erste Tippen auf eine Rune zeigt ihren Tooltip,
+// erst das zweite schneidet sie.
+let previewNode = null;
+
 
 
 function skillBonus(stat) {
@@ -216,7 +222,7 @@ function skillTooltipHtml(node) {
   if (allocated) status = t('Geskillt.');
   else if (branchLocked(node.branch)) status = t('Versiegelt — maximal zwei Pfade erwachen gleichzeitig.');
   else if (!isSkillable(node.id)) status = t('Benötigt einen benachbarten geskillten Punkt.');
-  else if (state.skillPoints > 0) status = t('Klicken zum Freischalten.');
+  else if (state.skillPoints > 0) status = t(noHover.matches ? 'Erneut tippen zum Freischalten.' : 'Klicken zum Freischalten.');
   else status = t('Keine Skillpunkte.');
   return `
     ${node.name ? `<div class="tt-name">${lname(node.name)}</div>` : ''}
@@ -225,7 +231,8 @@ function skillTooltipHtml(node) {
     <div class="tt-hint">${status}</div>`;
 }
 
-const SKILL_VIEW_START = 320;
+// Touch startet näher dran: Fingerkuppen treffen die kleinen Runen sonst kaum.
+const SKILL_VIEW_START = noHover.matches ? 220 : 320;
 
 const SKILL_VIEW_MIN = 180;
 
@@ -273,7 +280,21 @@ export function bindSkillTreeEvents(hooks) {
 
     const group = e.target.closest('.skill-node');
 
-    if (group) attemptAllocate(group.dataset.id, hooks);
+    if (!group) {
+      previewNode = null;
+      if (noHover.matches) el.skillTooltip.hidden = true;
+      return;
+    }
+
+    if (noHover.matches && previewNode !== group.dataset.id) {
+      previewNode = group.dataset.id;
+      showSkillTooltip(group, nodeAnchor(group));
+      return;
+    }
+
+    previewNode = null;
+    if (noHover.matches) el.skillTooltip.hidden = true;
+    attemptAllocate(group.dataset.id, hooks);
 
   });
 
@@ -370,7 +391,32 @@ export function bindSkillTreeEvents(hooks) {
 
   }, { passive: false });
 
+  // Zwei Finger zoomen um ihren Mittelpunkt — das Touch-Gegenstück zum Mausrad.
+  const touchPoints = new Map();
+  let pinch = null;
+  const pinchSpan = () => {
+    const [a, b] = [...touchPoints.values()];
+    return { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
+  const endTouchPoint = (e) => {
+    touchPoints.delete(e.pointerId);
+    if (touchPoints.size < 2) pinch = null;
+  };
+
   el.skillTree.addEventListener('pointerdown', (e) => {
+
+    suppressSkillClick = false;
+    if (e.pointerType === 'touch') {
+      touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touchPoints.size === 2) {
+        pinch = { dist: pinchSpan().dist, w: skillView.w };
+        skillDrag = null;
+        suppressSkillClick = true;
+        el.skillTree.classList.remove('dragging');
+        el.skillTooltip.hidden = true;
+        return;
+      }
+    }
 
     if (e.target.closest('.skill-node')) return;
 
@@ -383,6 +429,23 @@ export function bindSkillTreeEvents(hooks) {
   });
 
   el.skillTree.addEventListener('pointermove', (e) => {
+
+    if (touchPoints.has(e.pointerId)) touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && touchPoints.size >= 2) {
+      const span = pinchSpan();
+      const rect = el.skillTree.getBoundingClientRect();
+      const dx = span.x - rect.left - rect.width / 2;
+      const dy = span.y - rect.top - rect.height / 2;
+      const worldX = skillView.x + skillView.w / 2 + dx / skillScale(rect);
+      const worldY = skillView.y + skillView.w / 2 + dy / skillScale(rect);
+      const newW = Math.max(SKILL_VIEW_MIN, Math.min(SKILL_VIEW_MAX, pinch.w * pinch.dist / span.dist));
+      skillView.x = worldX - dx / skillScale(rect, newW) - newW / 2;
+      skillView.y = worldY - dy / skillScale(rect, newW) - newW / 2;
+      skillView.w = newW;
+      clampSkillView();
+      applySkillView();
+      return;
+    }
 
     if (!skillDrag) return;
 
@@ -404,9 +467,11 @@ export function bindSkillTreeEvents(hooks) {
 
   });
 
-  el.skillTree.addEventListener('pointerup', () => {
+  el.skillTree.addEventListener('pointerup', (e) => {
 
-    suppressSkillClick = skillDrag?.moved ?? false;
+    endTouchPoint(e);
+
+    if (skillDrag) suppressSkillClick = skillDrag.moved;
 
     skillDrag = null;
 
@@ -414,7 +479,9 @@ export function bindSkillTreeEvents(hooks) {
 
   });
 
-  el.skillTree.addEventListener('pointercancel', () => {
+  el.skillTree.addEventListener('pointercancel', (e) => {
+
+    endTouchPoint(e);
 
     skillDrag = null;
 
