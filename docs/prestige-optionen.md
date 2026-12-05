@@ -237,12 +237,14 @@ Kampagne brauchen, das volle Vermächtnis 60–75 %. Die Messung
 (`--targets`, geübter Spieler) zeigte, dass Grundwerte des Helden die
 Laufzeit kaum bewegen, Asche und Erfahrung dagegen deutlich. Das Fundament
 ist deshalb ein Segen mit abnehmendem Zuwachs: +40 % ab der ersten
-Kronenasche, 0,4 × Kronenasche^0,15 (36: +69 %).
+Kronenasche, 0,4 × Kronenasche^0,10 (36: +57 %). Zunächst 0,15; das Prestige-Gate
+(`--prestige --gate`, ausgewogener Build) lag damit bei 58 % und damit unter
+der Grenze, mit 0,10 bei 61 %.
 
 | Szenario | vorher | jetzt (100 Seeds) |
 | --- | ---: | ---: |
 | Zweiter Lauf (1 Kronenasche) | 99 % | 81 % |
-| Volles Vermächtnis (36) | 58 % | 62 % |
+| Volles Vermächtnis (36) | 58 % | 64 % |
 
 Die Werkstattpreise wachsen auch in den Tiefen mit. Vorher blieben sie an der
 Krone stehen, Verstärken wurde dort fast kostenlos und jede Tiefe leichter

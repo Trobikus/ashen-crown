@@ -6,11 +6,11 @@
 import { MAIN_ZONE_COUNT } from './data.js';
 
 // A-Fundament: Segen auf Asche und Erfahrung, sobald Kronenasche erworben ist.
-// Die erste zählt am meisten (+40 %), jede weitere hebt ihn sanft (36: +69 %).
+// Die erste zählt am meisten (+40 %), jede weitere hebt ihn sanft (36: +57 %).
 // Sim-kalibriert (tools/balance-sim.mjs --targets): Der zweite Lauf braucht
 // 80–85 % der Zeit, das volle Vermächtnis 60–75 %. Grundwerte des Helden
 // bewegen die Laufzeit kaum, Ertrag schon.
-export const KRONENASCHE_BLESSING = { first: 0.4, growth: 0.15 };
+export const KRONENASCHE_BLESSING = { first: 0.4, growth: 0.10 };
 
 // B: Die Titel des Vermächtnisses — je 3 Stufen, Kosten 1/2/3 Kronenasche.
 // Der Gesamtsatz (36) übersteigt den Ertrag eines Laufs (1–5) bewusst: Das
