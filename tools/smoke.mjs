@@ -334,6 +334,12 @@ let story = offlineRun({ zone: 12, cleared: 13, damage: 40, maxHp: 400 });
 assert(st.zone < 12 && st.kills > 100, `zu hartes Gebiet: Rückzug und weiterkämpfen (Gebiet ${st.zone + 1}, ${st.kills} Siege)`);
 assert(tolls === 1 && st.deaths === 1, `viele Offline-Tode: ein Zoll, ein gezählter Tod (${tolls}/${st.deaths})`);
 assert(story.includes('gefallen') && story.includes('zurückgezogen'), 'Zusammenfassung nennt Tode und Rückzug');
+// Zoll größer als die Beute: Gemeldet wird die erbeutete Asche, nie „+-“.
+BUS.provide('takeDeathToll', () => { tolls += 1; st.ash -= 1e6; return 1e6; });
+st.ash = 2e6;
+story = offlineRun({ zone: 12, cleared: 13, damage: 40, maxHp: 400 });
+assert(!story.includes('+-') && story.includes('1M'), `Zoll über der Beute: kein negativer Ertrag (${story.slice(0, 90)})`);
+BUS.provide('takeDeathToll', () => { tolls += 1; return 7; });
 offlineRun({ zone: 0, cleared: 0, damage: 2, maxHp: 35 });
 assert(st.zone === 0 && st.kills > 30, `frischer Held: kein Stillstand am ersten Boss (${st.kills} Siege)`);
 assert(st.hp > 0 && st.hp <= STATS.heroMaxHp(), 'Lebenskraft nach Offline-Toden im gültigen Bereich');

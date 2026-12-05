@@ -217,7 +217,9 @@ function simulateAbsence(ms, restS, present = false) {
   if (settings.autoDescend && !state.comeback && state.zone < zoneBefore) {
     scheduleComeback(zoneBefore, zoneKillsBefore, levelBefore);
   }
-  const ash = state.ash - ashBefore;
+  // Erbeutet, nicht netto: Der Todeszoll steht eigens dahinter — sonst
+  // meldet ein Lauf mit Tod und wenig Beute „+-638 Asche“.
+  const ash = Math.max(0, state.ash - ashBefore + toll);
   const levels = state.level - levelBefore;
   const kills = state.kills - killsBefore;
   const found = totalDropCount() - dropsBefore;

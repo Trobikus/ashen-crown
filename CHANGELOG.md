@@ -15,6 +15,11 @@ Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
   schneidet die Rune. Im Runenbaum zoomen zwei Finger, er startet näher dran.
   Kleine Knöpfe wachsen auf Fingergröße.
 
+### Behoben
+- Die Offline-Zusammenfassung meldete nach einem Tod mit wenig Beute einen
+  negativen Ertrag („+-638 Asche“). Sie nennt jetzt die erbeutete Asche, der
+  Todeszoll steht wie bisher dahinter.
+
 ## [0.24.0] — 2026-12-05
 
 ### Neu
