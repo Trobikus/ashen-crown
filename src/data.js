@@ -427,8 +427,9 @@ const WORKSHOP = {
   enhanceShare: 0.3,
 };
 
-// Ab der Krone bleiben die Preise stehen: Tiefen-Asche kauft dort Vorsprung.
-const workshopPrice = (kills, cleared) => Math.max(1, Math.round(kills * enemyDef(Math.min(cleared, LAST_ZONE_INDEX)).normal.ash));
+// Auch in den Tiefen wachsen die Preise mit, sonst wird Verstärken dort fast
+// kostenlos und der Held läuft den Gegnern davon.
+const workshopPrice = (kills, cleared) => Math.max(1, Math.round(kills * enemyDef(Math.min(cleared, MAX_ZONE)).normal.ash));
 const enhancePrice = (enhance, cleared) => workshopPrice(WORKSHOP.enhanceKills * WORKSHOP.enhanceGrowth ** enhance, cleared);
 const reforgePrice = (rarityIndex, cleared) => workshopPrice(WORKSHOP.reforgeKills[Math.max(0, rarityIndex)] ?? Infinity, cleared);
 const masteryPrice = (cleared) => workshopPrice(WORKSHOP.masteryKills, cleared);

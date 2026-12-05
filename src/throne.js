@@ -7,7 +7,7 @@ import { state } from './state.js';
 import { MAIN_ZONE_COUNT, GEAR_SLOTS, formatNum, zoneDef } from './data.js';
 import { t, lname } from './i18n.js';
 import { heroMaxHp, heroAttackSpeed } from './stats.js';
-import { LEGACY_TITLES, kronenascheAvailable, kronenascheEarnedOf, kronenascheReward, legacyLevel } from './prestige.js';
+import { LEGACY_TITLES, kronenascheAvailable, kronenascheBaseFactor, kronenascheEarnedOf, kronenascheReward, legacyLevel } from './prestige.js';
 import { buildEchoSnapshot } from './echo.js';
 import { el } from './dom.js';
 import { pulseClass, syncRows, syncHtml } from './domfx.js';
@@ -24,7 +24,7 @@ function renderThrone() {
     a: formatNum(kronenascheAvailable(state)),
     b: formatNum(kronenascheEarnedOf(state)),
     c: `${formatNum(state.prestigeRuns)} ${state.prestigeRuns === 1 ? t('Lauf') : t('Läufe')}`,
-  });
+  }) + (kronenascheEarnedOf(state) > 0 ? ` · ${t('Segen +{a} % Asche & Erfahrung', { a: Math.round(kronenascheBaseFactor(state) * 100) })}` : '');
   const rows = [];
   const head = document.createElement('h3');
   head.textContent = t('Das Vermächtnis');

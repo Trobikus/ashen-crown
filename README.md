@@ -162,8 +162,9 @@ After the first crown victory, the hub tile **"Der Thron" (the throne)** opens �
 there, where the crown rests. Every completed run pays **Crown Ash
 (Kronenasche)**: 1 for the raised crown, +1 for every full 5 conquered Ashen
 Depths. It is the second, recurring meta-currency besides glory — and it works
-without being spent: **every piece of Crown Ash earned blesses all future runs**
-with +3 % ash & experience, lifelong, independent of what you invest.
+without being spent: **Crown Ash earned blesses all future runs** with more ash
+& experience, lifelong, independent of what you invest — +40 % from the first
+one, rising gently with every further one (+69 % at 36).
 
 It is spent in the **Legacy (Vermächtnis)** on six tiered titles (3 levels each,
 36 Crown Ash in total — the set fills over several runs, the order is yours):

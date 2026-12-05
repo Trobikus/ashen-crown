@@ -281,9 +281,9 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
   // Kronenasche-Fundament + Vermächtnis-Titel — spiegeln die Faktoren aus
   // src/state.js (ashGainFactor/xpLegacyFactor ohne den Ruhm-Laden, den der
   // Sim für keinen Lauf modelt und der beide Läufe gleich stärkt).
-  const ashFactor = () => 1 + P.KRONENASCHE_BASE_FACTOR * kronenascheEarned
+  const ashFactor = () => 1 + P.kronenascheBaseFactor({ kronenascheEarned })
     + P.LEGACY_TITLES.beutelspaehler.perLevel * legacyLevelOf('beutelspaehler');
-  const xpFactor = () => 1 + P.KRONENASCHE_BASE_FACTOR * kronenascheEarned
+  const xpFactor = () => 1 + P.kronenascheBaseFactor({ kronenascheEarned })
     + P.LEGACY_TITLES.aschengeist.perLevel * legacyLevelOf('aschengeist');
 
   const craftIlvl = () => world.zones[Math.min(cleared, D.MAIN_ZONE_COUNT - 1)].ilvl;
@@ -852,6 +852,10 @@ if (targets) {
   const second = ratioTo(play({ kronenascheEarned: 1, legacy: { aschengeist: 1 } }));
   const last = ratioTo(play({ kronenascheEarned: 36, legacy: full }));
   const stuck = world.zones.map((_, i) => at(first.map((run) => run.report[i].minutes), 0.9));
+  const deepWorld = worldFromRealData(30);
+  const deep = Array.from({ length: runsCount }, (_, i) => simulate(deepWorld, { policy: 'smart', build: 'damage', seed: SEED + i, depthTarget: 30 }));
+  const depthHours = (from, to) => at(deep.map((run) => run.report.slice(from, to).reduce((sum, r) => sum + r.minutes, 0) / 60), 0.5);
+  const depthStuck = Math.max(...deepWorld.zones.slice(D.MAIN_ZONE_COUNT).map((_, i) => at(deep.map((run) => run.report[D.MAIN_ZONE_COUNT + i]?.minutes ?? Infinity), 0.9)));
   const worst = stuck.indexOf(Math.max(...stuck));
   const pointAt = (z, stat) => at(first.map((run) => run.report[z - 1].points[stat]), 0.5);
   const late = [20, 30, 40, 50];
@@ -872,6 +876,7 @@ if (targets) {
   console.log(`\n=== Zielwerte · geübt und gelegentlich · ${runsCount} Seeds ===`);
   for (const [label, value, goal, ok] of rows) console.log(`${ok ? '✓' : '✗'} ${label.padEnd(32)} ${value.padEnd(38)} Ziel ${goal}`);
   console.log(`  Tode Median geübt/gelegentlich ${at(first.map((run) => run.totals.deaths), 0.5)}/${at(casual.map((run) => run.totals.deaths), 0.5)} · Rüstungspunkt in Gebiet 10/20/30: ${[10, 20, 30].map((z) => pointAt(z, 'armor').toFixed(2)).join(' / ')} %`);
+  console.log(`  Tiefen (Median): 1–5 ${one(depthHours(50, 55))} h · 6–10 ${one(depthHours(55, 60))} h · 11–20 ${one(depthHours(60, 70))} h · 21–30 ${one(depthHours(70, 80))} h · längste Tiefe P90 ${one(depthStuck / 60)} h · erreicht ${deep.filter((run) => !run.stalledAt).length}/${runsCount}`);
   console.log(`  Stunden je 10 Gebiete (Median): ${[0, 10, 20, 30, 40].map((a) => one(at(first.map((run) => run.report.slice(a, a + 10).reduce((sum, r) => sum + r.minutes, 0) / 60), 0.5))).join(' · ')}`);
   if (gate && rows.some((row) => !row[3])) process.exitCode = 1;
 } else if (prestige) {

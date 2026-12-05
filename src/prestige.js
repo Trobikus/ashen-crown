@@ -5,19 +5,18 @@
 // achievements.js — der Spielstand kommt als Parameter, kein eigener Zustand.
 import { MAIN_ZONE_COUNT } from './data.js';
 
-// A-Fundament: +3 % Ertrag je erworbener Kronenasche, auf Asche und Erfahrung.
-// Sim-Notiz (tools/balance-sim.mjs --prestige): Einkommens-Hebel sind in der
-// Laufzeit gesättigt — der Wert belohnt Ertrag, ohne die Laufzeit zu kippen.
-export const KRONENASCHE_BASE_FACTOR = 0.03;
+// A-Fundament: Segen auf Asche und Erfahrung, sobald Kronenasche erworben ist.
+// Die erste zählt am meisten (+40 %), jede weitere hebt ihn sanft (36: +69 %).
+// Sim-kalibriert (tools/balance-sim.mjs --targets): Der zweite Lauf braucht
+// 80–85 % der Zeit, das volle Vermächtnis 60–75 %. Grundwerte des Helden
+// bewegen die Laufzeit kaum, Ertrag schon.
+export const KRONENASCHE_BLESSING = { first: 0.4, growth: 0.15 };
 
 // B: Die Titel des Vermächtnisses — je 3 Stufen, Kosten 1/2/3 Kronenasche.
 // Der Gesamtsatz (36) übersteigt den Ertrag eines Laufs (1–5) bewusst: Das
 // Vermächtnis füllt sich über mehrere Läufe, die Reihenfolge wählt der Spieler.
-// Sim-kalibriert (Entscheidung 2026-10-16 „Korridor als Sättigungsziel“):
-// Gefülltes Vermächtnis ≈ 66–71 % der Basiskampagne (Zielband 60–75 %), frühe
-// Läufe bleiben ~90 %. Der Wirksamkeits-Hebel ist Tiefenwissen — Wände
-// brechen an Beute, nicht an Einkommen; Grundwerte/EP/Asche messen sich
-// neutral. Desc-Texte und game.js (Prestige-Reset) bzw. items.js (Drop-Chance)
+// Sim-kalibriert (Zielwerte 2026-12-04): Mit dem Segen braucht der zweite Lauf
+// 80–85 % der Basiskampagne, das gefüllte Vermächtnis 60–75 %. Desc-Texte und game.js (Prestige-Reset) bzw. items.js (Drop-Chance)
 // lesen aus perLevel — hier ändern, nirgends sonst.
 export const LEGACY_TITLES = {
   'zweiter-atem': { name: 'Zweiter Atem', desc: '+5 % Lebenskraft & Schaden auf den Helden-Grundwert, je Stufe.', levels: [1, 2, 3], kind: 'basis', perLevel: 0.05 },
@@ -49,7 +48,8 @@ export function legacyFactor(s, title) {
 
 // A-Fundament: lebenslanger Segen je erworbener Kronenasche.
 export function kronenascheBaseFactor(s) {
-  return KRONENASCHE_BASE_FACTOR * kronenascheEarnedOf(s);
+  const earned = kronenascheEarnedOf(s);
+  return earned > 0 ? KRONENASCHE_BLESSING.first * earned ** KRONENASCHE_BLESSING.growth : 0;
 }
 
 export function ashLegacyFactor(s) {

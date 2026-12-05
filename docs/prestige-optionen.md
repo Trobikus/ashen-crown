@@ -229,3 +229,22 @@ Kampagne nicht; erst das volle Vermächtnis erreicht den festgelegten
 Gate-Ziel.
 Reproduzierbare Befehle und die Mehr-Seed-Tiefenprüfung stehen im
 Development-Abschnitt der README.
+
+## 11. Neue Zielwerte (2026-12-05)
+
+Max hat die Ziele neu gesetzt: Der zweite Lauf soll 80–85 % der ersten
+Kampagne brauchen, das volle Vermächtnis 60–75 %. Die Messung
+(`--targets`, geübter Spieler) zeigte, dass Grundwerte des Helden die
+Laufzeit kaum bewegen, Asche und Erfahrung dagegen deutlich. Das Fundament
+ist deshalb ein Segen mit abnehmendem Zuwachs: +40 % ab der ersten
+Kronenasche, 0,4 × Kronenasche^0,15 (36: +69 %).
+
+| Szenario | vorher | jetzt (100 Seeds) |
+| --- | ---: | ---: |
+| Zweiter Lauf (1 Kronenasche) | 99 % | 81 % |
+| Volles Vermächtnis (36) | 58 % | 62 % |
+
+Die Werkstattpreise wachsen auch in den Tiefen mit. Vorher blieben sie an der
+Krone stehen, Verstärken wurde dort fast kostenlos und jede Tiefe leichter
+als die vorige. Jetzt brauchen Tiefe 1–30 rund 12 h, die längste Tiefe
+(P90) 1,2 h.

@@ -355,6 +355,7 @@ export const EN_UI = {
 
   // ——— Thron ———
   '{a} Kronenasche verfügbar · {b} erworben · {c} hinter dir': '{a} Crown Ash available · {b} earned · {c} behind you',
+  'Segen +{a} % Asche & Erfahrung': 'Blessing +{a} % ash & experience',
   'Lauf': 'run',
   'Läufe': 'runs',
   'Das Vermächtnis': 'The Legacy',

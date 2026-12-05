@@ -27,6 +27,14 @@ Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
   erreicht.
 - **Gegnerkurve geglättet**: Leben und Schaden wachsen je Kontinent verschieden,
   die späten Gebiete ziehen sich nicht mehr so stark.
+- **Prestige lohnt sich ab dem ersten Erwachen**: Erworbene Kronenasche segnet
+  Asche und Erfahrung jetzt mit +40 % ab der ersten, jede weitere hebt den Segen
+  sanft (36: +69 %). Vorher +3 % je Kronenasche. Der Thron zeigt den Segen an.
+  Der zweite Lauf braucht damit gut vier Fünftel der Zeit, das volle
+  Vermächtnis knapp zwei Drittel.
+- **Tiefen bleiben fordernd**: Die Werkstattpreise wachsen auch nach der Krone
+  mit. Vorher wurde Verstärken in den Tiefen fast kostenlos und jede Tiefe
+  leichter als die vorige; jetzt dauert jede etwa gleich lang.
 - Bestehende Spielstände dürfen Statpunkte und Runen je einmal kostenlos neu
   verteilen.
 
