@@ -4,10 +4,22 @@
 import { readStorage, writeStorage } from './storage.js';
 
 export const PATCH_NOTES = {
-  version: '0.23.0',
-  date: '04.12.2026',
-  headline: 'Der Held kehrt zurück — Auto-Abstieg und sichere Beute',
+  version: '0.24.0',
+  date: '05.12.2026',
+  headline: 'Neu ausbalanciert — vom ersten Gebiet bis in die Tiefen',
   sections: [
+    {
+      heading: '0.24.0 — Neu ausbalanciert',
+      items: [
+        'Neu: Fortschritt im Hintergrund. Bremst der Browser den verborgenen Tab oder schläft der Rechner, holt der Held die liegen gebliebene Kampfzeit nach — nach denselben Regeln wie offline.',
+        'Geändert: Die Werkstatt kostet überall gleich viel Kampf. Verstärken hebt ein Stück um 30 % seines Grundwerts je Stufe, und die Preise wachsen auch in den Tiefen weiter.',
+        'Geändert: Statpunkte und flache Runen zählen bis zum Schluss — jeder Punkt gibt zusätzlich einen kleinen Prozentbonus. Ein Kritpunkt gibt jetzt +0,5 % Chance.',
+        'Geändert: Rüstung fängt bis zu 75 % eines Schlags auf und bleibt länger nützlich. Die Gegnerkurve ist geglättet, kein Gebiet zieht sich mehr übermäßig.',
+        'Geändert: Prestige lohnt sich ab dem ersten Erwachen. Kronenasche segnet Asche und Erfahrung mit +40 %, jede weitere hebt den Segen sanft. Der Thron zeigt ihn an.',
+        'Geändert: Offline und im Hintergrund gibt es 70 % der Asche und Erfahrung. Abwesenheit bringt so nie mehr als Spielen.',
+        'Bestehende Spielstände dürfen Statpunkte und Runen je einmal kostenlos neu verteilen.',
+      ],
+    },
     {
       heading: '0.23.0 — Auto-Abstieg und sichere Beute',
       items: [

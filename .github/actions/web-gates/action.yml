@@ -60,3 +60,10 @@ runs:
       # docs/prestige-optionen.md §9).
       shell: bash
       run: node tools/balance-sim.mjs --prestige --gate
+
+    - name: Zielwerte der Gesamtbalance (100 Seeds, geübt und gelegentlich)
+      # Freigegebene Ziele 0.24.0: Krone 12–15 h / 20–25 h, Pech zu Glück ≤ 2×,
+      # Offline ≤ aktiv, Prestige 80–85 % bzw. 60–75 % (docs/prestige-optionen.md §11).
+      # Volle 100 Seeds: Mit weniger schwankt der Gelegenheitsspieler über die Grenze.
+      shell: bash
+      run: node tools/balance-sim.mjs --targets --gate --seeds 100
