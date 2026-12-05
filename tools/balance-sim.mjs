@@ -292,6 +292,8 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
   let zone = 0;
   let zoneKills = 0;
   let kills = 0;
+  // Ertrag aus Kämpfen (ohne Verkäufe) — Vergleichsbasis für den Offline-Ertrag.
+  const earned = { ash: 0, xp: 0 };
   let deaths = 0;
   let maxTracked = 0;
   let enhanceSpent = 0;
@@ -396,6 +398,7 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
 
   const gainXp = (raw) => {
     const amount = Math.round(raw * (1 + bonuses().xp / 100) * xpFactor());
+    earned.xp += amount;
     hero.xp += amount;
     let levelsGained = 0;
     let guard = 0;
@@ -652,6 +655,7 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     hero.hp = Math.min(heroMaxHp(), hero.hp - dmgTaken + healed);
     kills += 1;
     zoneKills += 1;
+    earned.ash += Math.round(def.ash * (1 + bonuses().ash / 100) * ashFactor());
     addHeroAsh(Math.round(def.ash * (1 + bonuses().ash / 100) * ashFactor()));
     // Gegner unter dem Helden-Niveau tragen weniger bis keine Erfahrung bei —
     // Stufen steigen 3 pro Gebiet: Normal 3N−2, Elite +2, Boss +4.
@@ -664,6 +668,53 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     buyUpgrades();
     if (def.boss) cleared = Math.max(cleared, zone + 1);
     return { killed: true, seconds: seconds + D.ENEMY_RESPAWN_S };
+  };
+
+  // Eine Stunde Abwesenheit nach src/offline.js: Der Held farmt das zuletzt
+  // errungene Gebiet ohne Boss, ohne Ausrüstung zu wechseln, ohne Rast am
+  // Schrein; ein Tod kostet die volle Rast. Stufen steigen mit (weniger EP von
+  // schwächeren Gegnern). Rückgabe: Asche und EP über die ganze Abwesenheit.
+  const offlineRun = (farmZone, hours) => {
+    const maxHp = heroMaxHp();
+    const speed = attackSpeed();
+    const leech = heroLeech();
+    const restS = (1 - D.DEATH_REVIVE_SHARE) / D.HUB_REGEN_PER_SECOND;
+    let hp = maxHp;
+    let seconds = 0;
+    let ash = 0;
+    let xp = 0;
+    let level = hero.level;
+    let pool = hero.xp;
+    for (let i = 1; seconds < hours * 3600 && i < 2000000; i += 1) {
+      const type = i % D.ELITE_EVERY_KILLS === 0 ? 'elite' : 'normal';
+      const base = world.enemies[farmZone][type];
+      const prof = D.profileOf(farmZone, type);
+      const defHp = Math.max(1, Math.round(base.hp * prof.hp));
+      const defDamage = Math.max(1, Math.round(base.damage * prof.damage));
+      const hits = Math.max(1, Math.ceil(defHp / avgHit())) / (1 - D.HERO_MISS_CHANCE);
+      const fightS = hits * (D.ATTACK_INTERVAL_MS / 1000) / speed;
+      const swings = Math.max(0, Math.floor(fightS / ((D.ATTACK_INTERVAL_MS / 1000) * prof.interval)) - 1);
+      const taken = Math.max(1, Math.round(defDamage * (1 - D.armorReduction(heroArmor(), defDamage))));
+      const loss = swings * taken * (1 - D.ENEMY_MISS_CHANCE) - (Math.round(defHp * leech.pct / 100) + leech.flat * hits);
+      if (loss >= hp) {
+        seconds += fightS * (hp / loss) + restS;
+        hp = maxHp;
+        continue;
+      }
+      hp = Math.min(maxHp, hp - loss);
+      seconds += fightS + D.ENEMY_RESPAWN_S;
+      const enemyLevel = farmZone * 3 + 1 + (type === 'elite' ? 2 : 0);
+      ash += Math.round(base.ash * (1 + bonuses().ash / 100) * ashFactor() * D.OFFLINE_YIELD);
+      const gain = Math.round(base.xp * D.OFFLINE_YIELD * D.enemyXpMultiplier(enemyLevel, level) * (1 + bonuses().xp / 100) * xpFactor());
+      xp += gain;
+      pool += gain;
+      while (pool >= D.xpNeeded(level)) {
+        pool -= D.xpNeeded(level);
+        level += 1;
+      }
+    }
+    const scale = hours * 3600 / seconds;
+    return { ash: ash * scale, xp: xp * scale };
   };
 
   const report = [];
@@ -680,6 +731,7 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
     lastGuardFarmAt = 0;
     const zoneStart = totalSeconds;
     const killsBefore = kills;
+    const earnedBefore = { ...earned };
     hero.hp = heroMaxHp();
     let farmKills = 0;
     let farmDeaths = 0;
@@ -741,6 +793,8 @@ function simulate(world, { depthTarget = 0, kronenascheEarned = 0, legacy = {}, 
         crit: (D.STAT_POINT.crit * (critMultiplier() - 1)) / (1 + 0.4 * (critMultiplier() - 1)),
       } : null,
       stalled,
+      active: { ash: (earned.ash - earnedBefore.ash) * 60 / Math.max(1e-9, (totalSeconds - zoneStart) / 60), xp: (earned.xp - earnedBefore.xp) * 60 / Math.max(1e-9, (totalSeconds - zoneStart) / 60) },
+      offline: smart ? { 1: offlineRun(zone, 1), 8: offlineRun(zone, 8) } : null,
       killTimeNormal: (() => {
         const def = world.enemies[zone].normal;
         const prof = D.profileOf(zone, 'normal');
@@ -862,6 +916,27 @@ if (targets) {
   const critRatio = Math.max(...late.map((z) => pointAt(z, 'crit') / Math.max(pointAt(z, 'damage'), pointAt(z, 'hp'))));
   const reforgeKills = [10, ...late].map((z) => D.reforgePrice(3, z - 1) / world.enemies[z - 1].normal.ash);
   const one = (v) => v.toFixed(1);
+  // Offline nach Gebiet z gegen das, was der Held in denselben Stunden aktiv
+  // verdient (er zieht dabei weiter). Gebiete, nach denen weniger als die
+  // Abwesenheit an Spielzeit bleibt, zählen nicht. Median der Seeds je Gebiet.
+  const activeAfter = (run, z, key, hours) => {
+    let left = hours * 60;
+    let sum = 0;
+    for (const row of run.report.slice(z + 1)) {
+      const part = Math.min(1, left / Math.max(1e-9, row.minutes));
+      sum += row.active[key] * (row.minutes / 60) * part;
+      left -= row.minutes * part;
+      if (left <= 0) return sum;
+    }
+    return NaN;
+  };
+  const offlineRatio = (key, hours) => world.zones.slice(0, -1).map((_, z) => {
+    const ratios = first.map((run) => run.report[z].offline[hours][key] / activeAfter(run, z, key, hours)).filter(Number.isFinite);
+    return ratios.length >= first.length / 2 ? at(ratios, 0.5) : 0;
+  });
+  const offline = [1, 8].map((hours) => ({ hours, ash: offlineRatio('ash', hours), xp: offlineRatio('xp', hours) }));
+  const worstOf = (values) => `${Math.round(Math.max(...values) * 100)} % (Gebiet ${values.indexOf(Math.max(...values)) + 1})`;
+  if (process.env.OFFDBG) for (const o of offline) console.log(o.hours, o.ash.map((r, z) => `${z + 1}:${Math.round(r * 100)}/${Math.round(o.xp[z] * 100)}`).join(' '));
   const rows = [
     ['Krone, geübt', `${one(at(hours, 0.5))} h`, '12–15 h', at(hours, 0.5) >= 12 && at(hours, 0.5) <= 15],
     ['Krone, Gelegenheitsspieler', `${one(at(casualHours, 0.5))} h (P90 ${one(at(casualHours, 0.9))} h)`, '20–25 h', at(casualHours, 0.5) >= 20 && at(casualHours, 0.5) <= 25],
@@ -870,6 +945,7 @@ if (targets) {
     ['Statpunkt an der Krone', `Schaden ${pointAt(50, 'damage').toFixed(2)} % · Leben ${pointAt(50, 'hp').toFixed(2)} %`, '≥ 0,25 %', Math.min(pointAt(50, 'damage'), pointAt(50, 'hp')) >= 0.25],
     ['Krit gegen besten anderen Punkt', critRatio > 1000 ? '> 1000×' : `${one(critRatio)}×`, '≤ 2×', critRatio <= 2],
     ['Umschmieden zu Legendär', `${reforgeKills.map((k) => Math.round(k)).join(' · ')} Gegner`, '300–600', reforgeKills.every((k) => k >= 300 && k <= 600)],
+    ...offline.map((o) => [`Offline ${o.hours} h zu aktiv`, `Asche ${worstOf(o.ash)} · EP ${worstOf(o.xp)}`, '≤ 100 %', Math.max(...o.ash, ...o.xp) <= 1]),
     ['Zweiter Lauf nach der Krone', `${Math.round(second)} %`, '80–85 %', second >= 80 && second <= 85],
     ['Volles Vermächtnis', `${Math.round(last)} %`, '60–75 %', last >= 60 && last <= 75],
   ];

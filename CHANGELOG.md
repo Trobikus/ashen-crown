@@ -35,6 +35,9 @@ Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
 - **Tiefen bleiben fordernd**: Die Werkstattpreise wachsen auch nach der Krone
   mit. Vorher wurde Verstärken in den Tiefen fast kostenlos und jede Tiefe
   leichter als die vorige; jetzt dauert jede etwa gleich lang.
+- **Offline nie besser als aktiv**: Offline und im Hintergrund gibt es 70 % der
+  Asche und Erfahrung. Vorher holte eine Stunde Abwesenheit in
+  manchen späten Gebieten mehr heraus als eine Stunde Spielen.
 - Bestehende Spielstände dürfen Statpunkte und Runen je einmal kostenlos neu
   verteilen.
 

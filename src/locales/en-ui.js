@@ -111,7 +111,7 @@ export const EN_UI = {
   'Musik': 'Music',
   'Dunkler Ambient-Drone': 'Dark ambient drone',
   'Offline-Fortschritt': 'Offline Progress',
-  'Kämpft bis zu 8 Stunden im Feld weiter (mit Tiefenkunde bis 20) — an einer Boss-Wand wird aufs beste Gebiet ausgewichen': 'Fights on in the field for up to 8 hours (up to 20 with Depth Lore) — at a boss wall it diverts to your best area',
+  'Kämpft bis zu 8 Stunden im Feld weiter (mit Tiefenkunde bis 20), mit 70 % des Ertrags — an einer Boss-Wand wird aufs beste Gebiet ausgewichen': 'Fights on in the field for up to 8 hours (up to 20 with Depth Lore) at 70 % of the yield — at a boss wall it diverts to your best area',
   'Offline-Zusammenfassung': 'Offline Summary',
   'Beim Start anzeigen, was offline passiert ist': 'Show what happened offline when you start',
   'Auto-Tür': 'Auto Door',

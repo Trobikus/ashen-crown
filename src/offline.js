@@ -4,7 +4,7 @@
 // verlangen deine Anwesenheit); nach einem Tod heilt er am Schrein voll und
 // kämpft weiter — die Rast geht von der Offline-Zeit ab.
 import { state, settings, offlineCapMs, ashGainFactor, deathReviveShare, hubRegenFactor, addAsh } from './state.js';
-import { ATTACK_INTERVAL_MS, ENEMY_RESPAWN_S, HUB_REGEN_PER_SECOND, RETREAT_MIN_KILLS, OFFLINE_MIN_GAP_MS, ELITE_EVERY_KILLS, HERO_MISS_CHANCE, ENEMY_MISS_CHANCE, armorReduction, BOSS_AFTER_KILLS, GEAR_SLOTS, growMemory, enemyXpMultiplier, zoneDef, formatNum, formatDuration } from './data.js';
+import { ATTACK_INTERVAL_MS, ENEMY_RESPAWN_S, HUB_REGEN_PER_SECOND, RETREAT_MIN_KILLS, OFFLINE_MIN_GAP_MS, OFFLINE_YIELD, ELITE_EVERY_KILLS, HERO_MISS_CHANCE, ENEMY_MISS_CHANCE, armorReduction, BOSS_AFTER_KILLS, GEAR_SLOTS, growMemory, enemyXpMultiplier, zoneDef, formatNum, formatDuration } from './data.js';
 import { t, lname } from './i18n.js';
 import { scaledEnemy, statBonus, heroDamage, heroMaxHp, heroArmor, heroCritChance, heroAttackSpeed, critMultiplier, heroLifeleech, heroMemoryBonus } from './stats.js';
 import { archetypeOf } from './sprites.js';
@@ -122,8 +122,8 @@ function simulateKills(seconds, heroHpService) {
     // Gedächtnis: Die getragene Ausrüstung bucht offline dieselben Beutezüge
     // (ohne Meilenstein-Meldung — die Zusammenfassung fasst ohnehin zusammen).
     for (const slot of GEAR_SLOTS) growMemory(state.equipment[slot.key], def.name);
-    addAsh(Math.round(def.ash * (1 + statBonus('ash') / 100) * ashGainFactor()));
-    use('gainXp')(Math.round(def.xp * enemyXpMultiplier(def.level, state.level)));
+    addAsh(Math.round(def.ash * (1 + statBonus('ash') / 100) * ashGainFactor() * OFFLINE_YIELD));
+    use('gainXp')(Math.round(def.xp * enemyXpMultiplier(def.level, state.level) * OFFLINE_YIELD));
     rollDrop(isElite ? 'elite' : 'normal', eliteSafedrop);
   }
   return { deaths, toll };

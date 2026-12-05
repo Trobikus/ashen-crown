@@ -205,12 +205,13 @@ read the continent annals once more; the ash remembers everything else.
   with sliders for master, effects and music. Damage numbers, hit flashes and
   toasts can be toggled separately.
 - **Offline progress** — Whoever stops in the field fights on for up to **8
-  hours** without you (up to 20 with Tiefenkunde). At a boss wall the simulated
+  hours** without you (up to 20 with Tiefenkunde), earning 70 % of the ash and
+  experience — never more than playing. At a boss wall the simulated
   hero detours to your best conquered area and keeps farming; after a death he
   rests at the shrine, retreats if he has to and fights on — the toll is due only
   once per absence. On your return he reports what he slew, found and learned.
-  A throttled background tab or a sleeping computer costs nothing either: the
-  missed fighting time is made up once you are back.
+  A throttled background tab or a sleeping computer is not lost either: the
+  missed fighting time is made up by the same rules once you are back.
 - **A save with a safety net** — Versioned, three rotating backups, JSON
   export/import, migrations for old heroes. Corrupt items are repaired on load —
   or the game falls back to a backup.
