@@ -19,7 +19,7 @@ on:
     inputs:
       channel-html:
         type: boolean
-        default: true
+        default: false
       channel-windows:
         type: boolean
         default: true
@@ -29,9 +29,9 @@ on:
   workflow_dispatch:
     inputs:
       channel-html:
-        description: 'HTML5-Build (dist/) nach :html'
+        description: 'HTML5-Build (dist/) nach :html (Browser-Version ist abgekündigt)'
         type: boolean
-        default: true
+        default: false
       channel-windows:
         description: 'Windows-Installer des Releases nach :windows'
         type: boolean
