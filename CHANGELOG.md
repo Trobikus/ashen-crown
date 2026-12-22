@@ -6,7 +6,13 @@ Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
 
+## [0.25.0] — 2026-12-22
+
 ### Neu
+- **Grimoire-Konto über den Launcher**: Ashen Crown startet nur noch über den
+  Grimoire Launcher und verlangt ein angemeldetes Konto (kein Gastmodus). Der
+  Launcher übergibt ein kurzlebiges Spiel-Token, das dem spielenden Konto
+  zugeordnet ist.
 - **Handy im Querformat**: Am Schrein steht der Held links neben den Kacheln,
   im Kampf bekommt die Arena die volle Höhe, Tür und Bleiben rücken daneben.
   Ränder weichen Notch und Kamera-Loch aus.
