@@ -1745,3 +1745,38 @@ input[type='range'] {
     opacity: 0 !important;
   }
 }
+
+/* Konto-Sperre: deckt alles ab, solange das Grimoire-Konto nicht bestätigt ist. */
+#account-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(8, 6, 5, 0.96);
+}
+
+#account-gate[hidden] {
+  display: none;
+}
+
+.account-gate-box {
+  max-width: 30rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.account-gate-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+}
+
+#account-chip {
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  color: #d9a03f;
+}

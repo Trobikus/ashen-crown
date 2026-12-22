@@ -3,6 +3,23 @@
 // Fehlende Schlüssel fallen auf Deutsch zurück; Begriffe folgen dem README
 // (shrine, areas, glory, Crown Ash, Ashen Depths, workshop …).
 export const EN_UI = {
+  // ——— Konto (Grimoire Launcher) ———
+  'Konto wird geprüft …': 'Checking your account …',
+  'Einen Moment bitte.': 'One moment, please.',
+  'Anmeldung beendet': 'Signed out',
+  'Deine Anmeldung im Launcher ist abgelaufen oder wurde beendet. Melde dich im Grimoire Launcher neu an und starte das Spiel von dort.': 'Your sign-in in the launcher has expired or was ended. Sign in again in the Grimoire Launcher and start the game from there.',
+  'Start abgelaufen': 'Start expired',
+  'Starte das Spiel noch einmal über den Grimoire Launcher.': 'Start the game again through the Grimoire Launcher.',
+  'Keine Verbindung': 'No connection',
+  'Dein Konto konnte nicht geprüft werden. Verbinde dich mit dem Internet und versuche es erneut.': 'Your account could not be checked. Connect to the internet and try again.',
+  'Offline-Zeit abgelaufen': 'Offline time is up',
+  'Das Spiel konnte zu lange nicht prüfen, ob du angemeldet bist. Sobald die Verbindung steht, geht es weiter.': 'The game could not check your sign-in for too long. Play continues as soon as the connection is back.',
+  'Prüfung fehlgeschlagen': 'Check failed',
+  'Starte das Spiel über den Grimoire Launcher neu. Hilft das nicht, aktualisiere den Launcher.': 'Restart the game through the Grimoire Launcher. If that does not help, update the launcher.',
+  'Nur über den Grimoire Launcher': 'Only through the Grimoire Launcher',
+  'Ashen Crown startest du im Grimoire Launcher, nachdem du dich mit deinem Grimoire-Konto angemeldet hast.': 'You start Ashen Crown in the Grimoire Launcher after signing in with your Grimoire account.',
+  'Erneut prüfen': 'Check again',
+  'Offline — Konto wird später geprüft': 'Offline — account will be checked later',
   // ——— Menü ———
   'Die Asche erinnert sich. Der Thron wartet.': 'The ash remembers. The throne waits.',
   'Start': 'Start',

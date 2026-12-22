@@ -1,5 +1,6 @@
 import { startGame, openOptions } from './game.js';
 import { initUpdater, suppressUpdate } from './updater.js';
+import { initAccount, canPlay } from './account.js';
 import { initAudio } from './audio.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { applyFullscreenSetting } from './display.js';
@@ -33,6 +34,7 @@ function showNotice(text) {
 }
 
 document.getElementById('btn-start').addEventListener('click', () => {
+  if (!canPlay()) return;
   suppressUpdate();
   initAudio();
   startGame();
@@ -51,6 +53,7 @@ document.getElementById('btn-quit').addEventListener('click', () => {
   tauriWindow.close().catch(() => showNotice(t('Beenden fehlgeschlagen.')));
 });
 
+initAccount();
 initUpdater();
 initPatchNotes();
 
