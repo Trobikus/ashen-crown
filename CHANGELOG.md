@@ -6,6 +6,12 @@ Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Signierte Launcher-Manifeste automatisch**: `.github/workflows/grimoire-manifest.yml` erzeugt nach jedem Release für alle installierbaren Dateien eine signierte `<datei>.manifest.json` und hängt sie ans Release (Secret `GRIMOIRE_PKG_SIGNING_KEY`, Skript `tools/grimoire-manifest.mjs`).
+
+### Geändert
+- Release lädt die Browser-Version nicht mehr nach itch.io (:html) hoch; der Kanal ist standardmäßig aus.
+
 ## [0.25.0] — 2026-12-22
 
 ### Neu

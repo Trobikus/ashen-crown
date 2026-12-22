@@ -103,6 +103,7 @@ jobs:
     needs: release
     uses: ./.github/workflows/itch-deploy.yml
     with:
-      channel-html: true
+      # Browser-Version ist abgekündigt (nur noch über den Launcher): kein HTML5-Upload mehr.
+      channel-html: false
       channel-windows: true
     secrets: inherit
