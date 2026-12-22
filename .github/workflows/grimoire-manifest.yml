@@ -1,0 +1,89 @@
+name: Grimoire-Manifest
+
+# Erzeugt und signiert nach jedem Release die Begleitdatei `<asset>.manifest.json`
+# (Paketmanifest fuer den Grimoire Launcher) und haengt sie an dasselbe Release.
+# Einrichtung: Repository-Secret GRIMOIRE_PKG_SIGNING_KEY (siehe tools/grimoire-manifest.mjs).
+# workflow_run statt release-Event: Releases, die mit GITHUB_TOKEN erstellt werden, loesen
+# keine anderen Workflows aus; workflow_run schon.
+on:
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Vorhandener Release-Tag, z. B. v0.25.0 (auch zum Nachliefern fuer aeltere Releases)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: grimoire-manifest-${{ github.event.inputs.tag || github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  manifest:
+    name: Manifest erzeugen und signieren
+    runs-on: ubuntu-latest
+    steps:
+      - name: Release-Tag bestimmen
+        id: meta
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          RUN_TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then tag="$INPUT_TAG"; else tag="$RUN_TAG"; fi
+          if ! printf '%s' "$tag" | grep -Eq '^v[0-9A-Za-z._+-]+$'; then
+            echo "::notice::Kein Release-Tag ($tag) - nichts zu tun."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.meta.outputs.skip != 'true'
+
+      - name: Release-Dateien laden
+        if: steps.meta.outputs.skip != 'true'
+        id: dl
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/assets"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::Kein veroeffentlichtes Release fuer $TAG (Build fehlgeschlagen?) - nichts zu tun."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Nur installierbare Formate laden; Signaturen, JSON, msi/deb/rpm/dmg sind keine Manifest-Ziele.
+          for pat in '*.zip' '*.tar.gz' '*.tgz' '*.exe' '*.AppImage'; do
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/assets" --pattern "$pat" --clobber 2>/dev/null || true
+          done
+          ls -l "$RUNNER_TEMP/assets"
+
+      - name: Manifeste erzeugen und signieren
+        if: steps.meta.outputs.skip != 'true' && steps.dl.outputs.skip != 'true'
+        env:
+          GRIMOIRE_PKG_SIGNING_KEY: ${{ secrets.GRIMOIRE_PKG_SIGNING_KEY }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          if [ -z "$GRIMOIRE_PKG_SIGNING_KEY" ]; then
+            echo "::error::Secret GRIMOIRE_PKG_SIGNING_KEY fehlt. Einmalig anlegen: Settings > Secrets and variables > Actions > New repository secret (Inhalt der Datei grimoire-pkg.key). Danach diesen Workflow mit Tag $TAG manuell starten."
+            exit 1
+          fi
+          node tools/grimoire-manifest.mjs --dir "$RUNNER_TEMP/assets" --repo "$GITHUB_REPOSITORY" --tag "$TAG" --default-platform windows
+
+      - name: Manifeste an das Release anhaengen
+        if: steps.meta.outputs.skip != 'true' && steps.dl.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/assets/*.manifest.json)
+          if [ ${#files[@]} -eq 0 ]; then echo "::error::Keine Manifeste erzeugt."; exit 1; fi
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "${files[@]}"
