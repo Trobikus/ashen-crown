@@ -37,6 +37,10 @@ runs:
       shell: bash
       run: node tools/storage-smoke.mjs
 
+    - name: Saveslot-Smoke (Spielstände je Konto getrennt)
+      shell: bash
+      run: node tools/saveslot-smoke.mjs
+
     - name: i18n-Audit (alle t-/lname-Schlüssel in den Wörterbüchern)
       shell: bash
       run: node tools/i18n-check.mjs

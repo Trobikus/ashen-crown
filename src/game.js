@@ -45,6 +45,8 @@ import { placeTooltip, bindTouchTooltips, flash, pulseClass, setText, setWidth, 
 
 import { showOverlay, hideOverlay, showDismissibleOverlay, dismissOverlay, isDismissible, cancelScene, clearSceneTimer } from './overlay.js';
 
+import { setSaveOwner, awaitSaveOwner } from './saveslot.js';
+import { playerId } from './account.js';
 import { save, purgeSaves, loadSave, consumeSaveNotice, exportSave, importSave } from './saveio.js';
 
 import { COMEBACK_LEVELS, retreatAfterDeath, takeComeback } from './retreat.js';
@@ -1342,6 +1344,7 @@ function bindEvents() {
 
 function ensureInit() {
   if (el.game) return;
+  awaitSaveOwner();
   cacheDom();
   Object.assign(hooks, {
     after: () => { heroHp = Math.min(heroHp, heroMaxHp()); save(); render(); },
@@ -1357,12 +1360,6 @@ function ensureInit() {
   applySkillView();
   loadSettings();
   applySettings();
-  hasSave = loadSave();
-  if (hasSave) {
-    // Persistierte Lebenskraft übernehmen — 0 heißt voll (Alter Bestand).
-    heroHp = state.hp > 0 ? Math.min(state.hp, heroMaxHp()) : heroMaxHp();
-    applyOfflineProgress();
-  }
   setInterval(idleTick, STATS_SYNC_INTERVAL_MS);
   setInterval(hubTick, TICK_MS);
   // Sprachwechsel: statische Texte übernimmt applyStaticI18n (settings.js),
@@ -1378,8 +1375,25 @@ function ensureInit() {
 
 const isUnborn = () => !state.hints['hint-intro'] && state.heroName === 'Held' && state.kills === 0 && state.prestigeRuns === 0;
 
+// Der Spielstand wird erst nach der Anmeldung geladen: Er liegt je Konto
+// getrennt (saveslot.js), vor der Bestätigung ist noch kein Konto bekannt.
+// Die Einstellungen (Optionen im Menü) brauchen ihn nicht.
+let progressLoaded = false;
+function loadProgress() {
+  if (progressLoaded) return;
+  progressLoaded = true;
+  setSaveOwner(playerId());
+  hasSave = loadSave();
+  if (hasSave) {
+    // Persistierte Lebenskraft übernehmen — 0 heißt voll (Alter Bestand).
+    heroHp = state.hp > 0 ? Math.min(state.hp, heroMaxHp()) : heroMaxHp();
+    applyOfflineProgress();
+  }
+}
+
 export function startGame() {
   ensureInit();
+  loadProgress();
   showScreen(el.hub);
   render();
   if (!visited) {
