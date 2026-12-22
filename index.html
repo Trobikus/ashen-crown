@@ -35,8 +35,19 @@
         <button id="btn-update-skip" class="btn-small" data-i18n>Überspringen</button>
       </div>
       <p id="version-tag" hidden></p>
+      <p id="account-chip" hidden data-i18n>Offline — Konto wird später geprüft</p>
       <p id="alpha-tag" data-i18n>Öffentliche Alpha — Fehler und Feedback gern auf GitHub melden.</p>
     </main>
+    <div id="account-gate" role="alertdialog" aria-labelledby="account-gate-title" aria-describedby="account-gate-hint">
+      <div class="account-gate-box">
+        <h2 id="account-gate-title">Konto wird geprüft …</h2>
+        <p id="account-gate-hint">Einen Moment bitte.</p>
+        <div class="account-gate-actions">
+          <button id="account-gate-retry" hidden data-i18n>Erneut prüfen</button>
+          <button id="account-gate-quit" class="btn-small" data-i18n>Beenden</button>
+        </div>
+      </div>
+    </div>
     <div id="hub" hidden>
       <div id="hub-hero">
         <span id="hub-hero-name"><span id="hero-name-text">Held</span> · Lv <strong id="hub-hero-level">1</strong></span>

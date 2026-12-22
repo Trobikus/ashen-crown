@@ -14,8 +14,14 @@ import { flashButton } from './domfx.js';
 import { readStorage, writeStorage, removeStorage } from './storage.js';
 import { toast } from './feedback.js';
 import { use } from './bus.js';
+import { slotKey, claimLegacySaves, savePending } from './saveslot.js';
 
-const BACKUP_KEYS = ['ashen-crown-save.bak1', 'ashen-crown-save.bak2', 'ashen-crown-save.bak3'];
+const BACKUP_BASES = ['ashen-crown-save.bak1', 'ashen-crown-save.bak2', 'ashen-crown-save.bak3'];
+
+// Schlüssel je Konto (saveslot.js): erst zum Zugriffszeitpunkt aufgelöst,
+// damit das Konto schon feststeht, wenn gelesen oder geschrieben wird.
+const mainKey = () => slotKey(SAVE_KEY);
+const backupKeys = () => BACKUP_BASES.map(slotKey);
 
 const BACKUP_MIN_GAP_MS = 10 * 60 * 1000;
 
@@ -34,11 +40,11 @@ function suppressSave() {
 }
 
 function save() {
-  if (saveSuppressed) return;
+  if (saveSuppressed || savePending()) return;
   state.lastSeen = Date.now();
   state.hp = Math.max(0, Math.round(use('heroHp').get()));
   rotateBackups();
-  writeStorage(SAVE_KEY, JSON.stringify(state));
+  writeStorage(mainKey(), JSON.stringify(state));
 }
 
 // Rücksichtslos löschen heißt: Hauptstand UND Backup-Kette — sonst lädt
@@ -46,7 +52,7 @@ function save() {
 // Der Suppress hält Zwischenspeicherer aus dem Fenster bis zum Reload.
 function purgeSaves() {
   saveSuppressed = true;
-  for (const key of [SAVE_KEY, ...BACKUP_KEYS]) removeStorage(key);
+  for (const key of [mainKey(), ...backupKeys()]) removeStorage(key);
 }
 
 const asNumber = (value, fallback) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
@@ -99,18 +105,18 @@ function rotateBackups(force = false) {
   // save() läuft mit jedem 3-Sekunden-Tick und jedem Kill; die beiden
   // Voll-Parses des Spielstands fielen sonst in jedem Aufruf an.
   if (!force && Date.now() - lastBackupRotatedAt < BACKUP_MIN_GAP_MS) return;
-  const current = parseSave(readStorage(SAVE_KEY));
+  const current = parseSave(readStorage(mainKey()));
   if (!current) return;
-  const newest = parseSave(readStorage(BACKUP_KEYS[0]));
+  const newest = parseSave(readStorage(backupKeys()[0]));
   if (!force && newest && Date.now() - (newest.lastSeen ?? 0) < BACKUP_MIN_GAP_MS) return;
   // Backup-Kette schieben — die Quota gilt für alle Schlüssel, der zweite
   // Schutzring darf scheitern, ohne den Hauptstand mitzureißen. Erst ein
   // vollständiger Zug zählt als Rotation; sonst wird sie beim nächsten
   // save() erneut versucht.
   const shifted =
-    writeStorage(BACKUP_KEYS[2], readStorage(BACKUP_KEYS[1]) ?? '') &&
-    writeStorage(BACKUP_KEYS[1], readStorage(BACKUP_KEYS[0]) ?? '') &&
-    writeStorage(BACKUP_KEYS[0], JSON.stringify(current));
+    writeStorage(backupKeys()[2], readStorage(backupKeys()[1]) ?? '') &&
+    writeStorage(backupKeys()[1], readStorage(backupKeys()[0]) ?? '') &&
+    writeStorage(backupKeys()[0], JSON.stringify(current));
   if (shifted) lastBackupRotatedAt = Date.now();
 }
 
@@ -265,7 +271,8 @@ function prepareSave(data) {
 let saveNotice = null;
 
 function loadSave() {
-  for (const [attempt, key] of [SAVE_KEY, ...BACKUP_KEYS].entries()) {
+  claimLegacySaves([SAVE_KEY, ...BACKUP_BASES]);
+  for (const [attempt, key] of [mainKey(), ...backupKeys()].entries()) {
     const data = parseSave(readStorage(key));
     if (!data) continue;
     try {
@@ -296,10 +303,10 @@ async function exportSave() {
   // validiert Form und Syntax; ist der Hauptstand Müll, fällt der Export auf
   // das neueste lesbare Backup zurück, statt mit einem Parse-Fehler
   // abzubrechen oder still eine kaputte Datei zu schreiben.
-  let data = parseSave(readStorage(SAVE_KEY));
+  let data = parseSave(readStorage(mainKey()));
   let backup = 0;
   if (!data) {
-    for (const [attempt, key] of BACKUP_KEYS.entries()) {
+    for (const [attempt, key] of backupKeys().entries()) {
       data = parseSave(readStorage(key));
       if (data) {
         backup = attempt + 1;
@@ -412,7 +419,7 @@ async function importSave() {
   // Schlägt das Schreiben fehl (blockierter Speicher), bleibt der alte Stand
   // stehen — ein Reload würde dem Spieler sonst einen Import vorgaukeln,
   // der nicht stattfand.
-  if (!writeStorage(SAVE_KEY, JSON.stringify(data))) return;
+  if (!writeStorage(mainKey(), JSON.stringify(data))) return;
   suppressSave();
   location.reload();
 }
